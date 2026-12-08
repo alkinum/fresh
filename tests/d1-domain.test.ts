@@ -5,13 +5,21 @@ import { createBackupManifest } from '../src/lib/server/backup';
 import {
   createKanbanBoard,
   createKanbanCard,
+  createKanbanColumn,
+  deleteKanbanBoard,
   deleteKanbanCard,
+  deleteKanbanColumn,
   getKanbanBoard,
-  updateKanbanCard
+  listKanbanBoards,
+  updateKanbanBoard,
+  updateKanbanCard,
+  updateKanbanColumn
 } from '../src/lib/server/kanban';
 import { createNote, getNote, listNotes, listTags, updateNote } from '../src/lib/server/notes';
 import { PATCH as patchNote } from '../src/routes/api/notes/[id]/+server';
 import { POST as batchNotes } from '../src/routes/api/notes/batch/+server';
+import { PATCH as patchBoard } from '../src/routes/api/kanban/boards/[id]/+server';
+import { PATCH as patchColumn } from '../src/routes/api/kanban/columns/[id]/+server';
 import { POST as createCard } from '../src/routes/api/kanban/columns/[id]/cards/+server';
 import { PATCH as patchCard } from '../src/routes/api/kanban/cards/[id]/+server';
 
@@ -23,7 +31,6 @@ async function createRuntime() {
       {
         config: {
           name: 'd1-domain-test',
-          type: 'worker',
           compatibilityDate: '2026-07-17',
           manifest: {
             mainModule: 'index.js',
@@ -445,6 +452,21 @@ describe('D1 domain transactions', () => {
     expect(manifest.kanbanCards.map((card) => card.id)).toEqual([ownedCard.id]);
   });
 
+  it('appends beyond twelve columns with atomic positions and owned writes', async () => {
+    if (!runtime) throw new Error('Test runtime was not initialized');
+    const board = await createKanbanBoard(runtime.db, userId, { name: 'Wide board' });
+    const db = runtime.db;
+    const columns = await Promise.all(Array.from({ length: 18 }, (_, index) =>
+      createKanbanColumn(db, userId, board.id, `Stage ${index}`)
+    ));
+    expect(columns.every(Boolean)).toBe(true);
+    expect(new Set(columns.map((column) => column?.position)).size).toBe(18);
+    expect(await createKanbanColumn(db, 'user-2', board.id, 'Unauthorized')).toBeUndefined();
+    const loaded = await getKanbanBoard(db, userId, board.id);
+    expect(loaded?.columns).toHaveLength(21);
+    expect(loaded?.columns.map((column) => column.position)).toEqual(Array.from({ length: 21 }, (_, i) => i));
+  });
+
   it('enforces the board limit inside the insert transaction', async () => {
     if (!runtime) throw new Error('Test runtime was not initialized');
     const rows = Array.from({ length: 29 }, (_, position) => [
@@ -475,5 +497,107 @@ describe('D1 domain transactions', () => {
     expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(1);
     expect(results.filter((result) => result.status === 'rejected')).toHaveLength(1);
     expect(await runtime.d1.prepare('SELECT count(*) AS count FROM kanban_boards').first<number>('count')).toBe(30);
+  });
+
+  it('reorders and compacts columns while preserving ownership and concurrent renames', async () => {
+    if (!runtime) throw new Error('Test runtime was not initialized');
+    const { db, d1 } = runtime;
+    const board = await createKanbanBoard(db, userId, { name: 'Roadmap' });
+    const [todo, progress, done] = board.columns;
+
+    const moveResponse = await patchColumn({
+      locals: { user: { id: userId } },
+      params: { id: done.id },
+      platform: { env: { DB: d1 } },
+      request: new Request('https://fresh.test/column', {
+        method: 'PATCH',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ position: 0 })
+      })
+    } as Parameters<typeof patchColumn>[0]);
+    expect(moveResponse.status).toBe(200);
+    expect((await moveResponse.json() as { position: number }).position).toBe(0);
+
+    const foreignResponse = await patchColumn({
+      locals: { user: { id: 'other-user' } },
+      params: { id: done.id },
+      platform: { env: { DB: d1 } },
+      request: new Request('https://fresh.test/column', {
+        method: 'PATCH',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ position: 2 })
+      })
+    } as Parameters<typeof patchColumn>[0]);
+    expect(foreignResponse.status).toBe(404);
+
+    await Promise.all([
+      updateKanbanColumn(db, userId, todo.id, { position: 2 }),
+      updateKanbanColumn(db, userId, todo.id, { name: 'Backlog' })
+    ]);
+
+    let updated = await getKanbanBoard(db, userId, board.id);
+    expect(updated?.columns.map((column) => [column.name, column.position])).toEqual([
+      ['Done', 0],
+      ['In progress', 1],
+      ['Backlog', 2]
+    ]);
+
+    await deleteKanbanColumn(db, userId, progress.id);
+    updated = await getKanbanBoard(db, userId, board.id);
+    expect(updated?.columns.map((column) => [column.name, column.position])).toEqual([
+      ['Done', 0],
+      ['Backlog', 1]
+    ]);
+  });
+
+  it('reorders and compacts boards while preserving ownership and concurrent metadata edits', async () => {
+    if (!runtime) throw new Error('Test runtime was not initialized');
+    const { db, d1 } = runtime;
+    const first = await createKanbanBoard(db, userId, { name: 'Alpha' });
+    const second = await createKanbanBoard(db, userId, { name: 'Beta' });
+    const third = await createKanbanBoard(db, userId, { name: 'Gamma' });
+
+    const moveResponse = await patchBoard({
+      locals: { user: { id: userId } },
+      params: { id: third.id },
+      platform: { env: { DB: d1 } },
+      request: new Request('https://fresh.test/board', {
+        method: 'PATCH',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ position: 0 })
+      })
+    } as Parameters<typeof patchBoard>[0]);
+    expect(moveResponse.status).toBe(200);
+
+    const foreignResponse = await patchBoard({
+      locals: { user: { id: 'other-user' } },
+      params: { id: third.id },
+      platform: { env: { DB: d1 } },
+      request: new Request('https://fresh.test/board', {
+        method: 'PATCH',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ position: 2 })
+      })
+    } as Parameters<typeof patchBoard>[0]);
+    expect(foreignResponse.status).toBe(404);
+
+    await Promise.all([
+      updateKanbanBoard(db, userId, first.id, { position: 2 }),
+      updateKanbanBoard(db, userId, first.id, { name: 'Alpha Prime' })
+    ]);
+
+    let listed = await listKanbanBoards(db, userId);
+    expect(listed.map((board) => [board.name, board.position])).toEqual([
+      ['Gamma', 0],
+      ['Beta', 1],
+      ['Alpha Prime', 2]
+    ]);
+
+    await deleteKanbanBoard(db, userId, second.id);
+    listed = await listKanbanBoards(db, userId);
+    expect(listed.map((board) => [board.name, board.position])).toEqual([
+      ['Gamma', 0],
+      ['Alpha Prime', 1]
+    ]);
   });
 });

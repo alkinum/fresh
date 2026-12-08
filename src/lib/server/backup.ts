@@ -69,7 +69,7 @@ const preparedBackupImportSchema = z.object({
   tags: z.array(preparedTagRowSchema).max(20_000),
   noteTags: z.array(preparedRelationRowSchema).max(100_000),
   boards: z.array(preparedBoardRowSchema).max(30),
-  columns: z.array(preparedColumnRowSchema).max(360),
+  columns: z.array(preparedColumnRowSchema),
   cards: z.array(preparedCardRowSchema).max(15_000),
   attachments: z.array(preparedAttachmentRowSchema).max(500)
 });

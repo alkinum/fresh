@@ -19,7 +19,6 @@ export const KANBAN_BOARD_COLORS = [
 ] as const;
 
 const maxBoards = 30;
-const maxColumnsPerBoard = 12;
 const maxCardsPerBoard = 500;
 const defaultColumns = ['To do', 'In progress', 'Done'];
 
@@ -32,6 +31,12 @@ interface CreateBoardInput {
 interface UpdateBoardInput {
   name?: string;
   color?: string;
+  position?: number;
+}
+
+interface UpdateColumnInput {
+  name?: string;
+  position?: number;
 }
 
 interface UpdateCardInput {
@@ -207,6 +212,41 @@ export async function createKanbanBoard(
   return (await getKanbanBoard(db, userId, id))!;
 }
 
+function compactBoardsStatement(
+  db: Database,
+  userId: string,
+  excludedBoardId?: string
+): D1PreparedStatement {
+  return db.$client.prepare(`
+    WITH ordered AS (
+      SELECT id, row_number() OVER (ORDER BY position, created_at, id) - 1 AS next_position
+      FROM kanban_boards
+      WHERE user_id = ? AND (? IS NULL OR id != ?)
+    )
+    UPDATE kanban_boards
+    SET position = (SELECT next_position FROM ordered WHERE ordered.id = kanban_boards.id)
+    WHERE user_id = ? AND id IN (SELECT id FROM ordered)
+  `).bind(userId, excludedBoardId ?? null, excludedBoardId ?? null, userId);
+}
+
+function compactColumnsStatement(
+  db: Database,
+  userId: string,
+  boardId: string,
+  excludedColumnId?: string
+): D1PreparedStatement {
+  return db.$client.prepare(`
+    WITH ordered AS (
+      SELECT id, row_number() OVER (ORDER BY position, created_at, id) - 1 AS next_position
+      FROM kanban_columns
+      WHERE user_id = ? AND board_id = ? AND (? IS NULL OR id != ?)
+    )
+    UPDATE kanban_columns
+    SET position = (SELECT next_position FROM ordered WHERE ordered.id = kanban_columns.id)
+    WHERE user_id = ? AND board_id = ? AND id IN (SELECT id FROM ordered)
+  `).bind(userId, boardId, excludedColumnId ?? null, excludedColumnId ?? null, userId, boardId);
+}
+
 export async function updateKanbanBoard(
   db: Database,
   userId: string,
@@ -214,14 +254,41 @@ export async function updateKanbanBoard(
   input: UpdateBoardInput
 ): Promise<KanbanBoardDto | undefined> {
   if (!await ownedBoard(db, userId, boardId)) return undefined;
-  await db
-    .update(kanbanBoards)
-    .set({
-      ...(input.name !== undefined ? { name: input.name.trim() } : {}),
-      ...(input.color !== undefined ? { color: input.color } : {}),
-      updatedAt: new Date()
-    })
-    .where(and(eq(kanbanBoards.id, boardId), eq(kanbanBoards.userId, userId)));
+  const timestamp = Math.floor(Date.now() / 1000);
+  const name = input.name?.trim() ?? null;
+  const color = input.color ?? null;
+
+  if (input.position === undefined) {
+    await db.$client.prepare(`
+      UPDATE kanban_boards
+      SET name = coalesce(?, name), color = coalesce(?, color), updated_at = ?
+      WHERE id = ? AND user_id = ?
+    `).bind(name, color, timestamp, boardId, userId).run();
+    return getKanbanBoard(db, userId, boardId);
+  }
+
+  await db.$client.batch([
+    db.$client.prepare(`
+      UPDATE kanban_boards
+      SET name = coalesce(?, name), color = coalesce(?, color), position = -1, updated_at = ?
+      WHERE id = ? AND user_id = ?
+    `).bind(name, color, timestamp, boardId, userId),
+    compactBoardsStatement(db, userId, boardId),
+    db.$client.prepare(`
+      UPDATE kanban_boards SET position = position + 1
+      WHERE user_id = ? AND id != ? AND position >= (
+        SELECT min(max(?, 0), count(*)) FROM kanban_boards
+        WHERE user_id = ? AND id != ?
+      )
+    `).bind(userId, boardId, input.position, userId, boardId),
+    db.$client.prepare(`
+      UPDATE kanban_boards SET position = (
+        SELECT min(max(?, 0), count(*)) FROM kanban_boards
+        WHERE user_id = ? AND id != ?
+      ) WHERE id = ? AND user_id = ?
+    `).bind(input.position, userId, boardId, boardId, userId),
+    compactBoardsStatement(db, userId)
+  ]);
   return getKanbanBoard(db, userId, boardId);
 }
 
@@ -232,10 +299,11 @@ export async function deleteKanbanBoard(
 ): Promise<boolean> {
   const board = await ownedBoard(db, userId, boardId);
   if (!board) return false;
-  await db
-    .delete(kanbanBoards)
-    .where(and(eq(kanbanBoards.id, boardId), eq(kanbanBoards.userId, userId)));
-  return true;
+  const results = await db.$client.batch([
+    db.$client.prepare('DELETE FROM kanban_boards WHERE id = ? AND user_id = ?').bind(boardId, userId),
+    compactBoardsStatement(db, userId)
+  ]);
+  return Number(results[0]?.meta.changes ?? 0) > 0;
 }
 
 export async function createKanbanColumn(
@@ -245,16 +313,6 @@ export async function createKanbanColumn(
   name: string
 ): Promise<KanbanColumnDto | undefined> {
   if (!await ownedBoard(db, userId, boardId)) return undefined;
-  const [stats] = await db
-    .select({
-      count: sql<number>`count(*)`
-    })
-    .from(kanbanColumns)
-    .where(and(eq(kanbanColumns.boardId, boardId), eq(kanbanColumns.userId, userId)));
-  if (Number(stats?.count ?? 0) >= maxColumnsPerBoard) {
-    throw new RequestError(`A board can contain up to ${maxColumnsPerBoard} columns`, 409);
-  }
-
   const now = new Date();
   const id = crypto.randomUUID();
   const timestamp = Math.floor(now.getTime() / 1000);
@@ -264,7 +322,6 @@ export async function createKanbanColumn(
       SELECT ?, ?, ?, ?,
         (SELECT coalesce(max(position), -1) + 1 FROM kanban_columns WHERE board_id = ? AND user_id = ?), ?, ?
       WHERE EXISTS (SELECT 1 FROM kanban_boards WHERE id = ? AND user_id = ?)
-        AND (SELECT count(*) FROM kanban_columns WHERE board_id = ? AND user_id = ?) < ?
     `).bind(
       id,
       boardId,
@@ -275,10 +332,7 @@ export async function createKanbanColumn(
       timestamp,
       timestamp,
       boardId,
-      userId,
-      boardId,
-      userId,
-      maxColumnsPerBoard
+      userId
     ),
     db.$client.prepare(`
       UPDATE kanban_boards SET updated_at = ?
@@ -286,20 +340,21 @@ export async function createKanbanColumn(
         AND EXISTS (SELECT 1 FROM kanban_columns WHERE id = ? AND user_id = ?)
     `).bind(timestamp, boardId, userId, id, userId)
   ]);
-  if (Number(created.meta.changes ?? 0) === 0) {
-    if (!await ownedBoard(db, userId, boardId)) return undefined;
-    throw new RequestError(`A board can contain up to ${maxColumnsPerBoard} columns`, 409);
-  }
+  if (Number(created.meta.changes ?? 0) === 0) return undefined;
 
-  const board = await getKanbanBoard(db, userId, boardId);
-  return board?.columns.find((column) => column.id === id);
+  const [column] = await db
+    .select()
+    .from(kanbanColumns)
+    .where(and(eq(kanbanColumns.id, id), eq(kanbanColumns.userId, userId)))
+    .limit(1);
+  return column ? columnDto(column, []) : undefined;
 }
 
 export async function updateKanbanColumn(
   db: Database,
   userId: string,
   columnId: string,
-  name: string
+  input: string | UpdateColumnInput
 ): Promise<KanbanColumnDto | undefined> {
   const [column] = await db
     .select()
@@ -308,17 +363,48 @@ export async function updateKanbanColumn(
     .limit(1);
   if (!column) return undefined;
 
-  const now = new Date();
-  await db.batch([
-    db
-      .update(kanbanColumns)
-      .set({ name: name.trim(), updatedAt: now })
-      .where(and(eq(kanbanColumns.id, columnId), eq(kanbanColumns.userId, userId))),
-    db
-      .update(kanbanBoards)
-      .set({ updatedAt: now })
-      .where(and(eq(kanbanBoards.id, column.boardId), eq(kanbanBoards.userId, userId)))
-  ]);
+  const normalized: UpdateColumnInput = typeof input === 'string' ? { name: input } : input;
+  const timestamp = Math.floor(Date.now() / 1000);
+  const name = normalized.name?.trim() ?? null;
+
+  if (normalized.position === undefined) {
+    await db.$client.batch([
+      db.$client.prepare(`
+        UPDATE kanban_columns
+        SET name = coalesce(?, name), updated_at = ?
+        WHERE id = ? AND user_id = ?
+      `).bind(name, timestamp, columnId, userId),
+      db.$client.prepare(`
+        UPDATE kanban_boards SET updated_at = ? WHERE id = ? AND user_id = ?
+      `).bind(timestamp, column.boardId, userId)
+    ]);
+  } else {
+    await db.$client.batch([
+      db.$client.prepare(`
+        UPDATE kanban_columns
+        SET name = coalesce(?, name), position = -1, updated_at = ?
+        WHERE id = ? AND user_id = ?
+      `).bind(name, timestamp, columnId, userId),
+      compactColumnsStatement(db, userId, column.boardId, columnId),
+      db.$client.prepare(`
+        UPDATE kanban_columns SET position = position + 1
+        WHERE user_id = ? AND board_id = ? AND id != ? AND position >= (
+          SELECT min(max(?, 0), count(*)) FROM kanban_columns
+          WHERE user_id = ? AND board_id = ? AND id != ?
+        )
+      `).bind(userId, column.boardId, columnId, normalized.position, userId, column.boardId, columnId),
+      db.$client.prepare(`
+        UPDATE kanban_columns SET position = (
+          SELECT min(max(?, 0), count(*)) FROM kanban_columns
+          WHERE user_id = ? AND board_id = ? AND id != ?
+        ) WHERE id = ? AND user_id = ?
+      `).bind(normalized.position, userId, column.boardId, columnId, columnId, userId),
+      compactColumnsStatement(db, userId, column.boardId),
+      db.$client.prepare(`
+        UPDATE kanban_boards SET updated_at = ? WHERE id = ? AND user_id = ?
+      `).bind(timestamp, column.boardId, userId)
+    ]);
+  }
   const board = await getKanbanBoard(db, userId, column.boardId);
   return board?.columns.find((item) => item.id === columnId);
 }
@@ -334,16 +420,13 @@ export async function deleteKanbanColumn(
     .where(and(eq(kanbanColumns.id, columnId), eq(kanbanColumns.userId, userId)))
     .limit(1);
   if (!column) return false;
-  await db.batch([
-    db
-      .delete(kanbanColumns)
-      .where(and(eq(kanbanColumns.id, columnId), eq(kanbanColumns.userId, userId))),
-    db
-      .update(kanbanBoards)
-      .set({ updatedAt: new Date() })
-      .where(and(eq(kanbanBoards.id, column.boardId), eq(kanbanBoards.userId, userId)))
+  const results = await db.$client.batch([
+    db.$client.prepare('DELETE FROM kanban_columns WHERE id = ? AND user_id = ?').bind(columnId, userId),
+    compactColumnsStatement(db, userId, column.boardId),
+    db.$client.prepare('UPDATE kanban_boards SET updated_at = ? WHERE id = ? AND user_id = ?')
+      .bind(Math.floor(Date.now() / 1000), column.boardId, userId)
   ]);
-  return true;
+  return Number(results[0]?.meta.changes ?? 0) > 0;
 }
 
 export async function createKanbanCard(

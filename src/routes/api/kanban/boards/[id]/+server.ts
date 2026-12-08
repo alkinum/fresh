@@ -12,7 +12,8 @@ import type { RequestHandler } from './$types';
 
 const updateSchema = z.object({
   name: z.string().trim().min(1).max(80).optional(),
-  color: z.enum(KANBAN_BOARD_COLORS).optional()
+  color: z.enum(KANBAN_BOARD_COLORS).optional(),
+  position: z.number().int().nonnegative().max(30).optional()
 }).refine((value) => Object.keys(value).length > 0, 'No changes supplied');
 
 export const GET: RequestHandler = async ({ locals, params, platform }) => {

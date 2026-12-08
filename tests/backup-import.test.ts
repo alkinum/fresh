@@ -153,7 +153,6 @@ async function createRuntime() {
     workers: [{
       config: {
         name: 'backup-import-test',
-        type: 'worker',
         compatibilityDate: '2026-07-17',
         manifest: {
           mainModule: 'index.js',
@@ -226,6 +225,31 @@ describe('atomic backup import', () => {
 
   afterEach(async () => {
     await runtime?.miniflare.dispose();
+  });
+
+  it('restores wide boards beyond the old manifest and prepared-session column limits', async () => {
+    if (!runtime) throw new Error('Test runtime was not initialized');
+    const manifest = backupManifest();
+    if (manifest.schemaVersion !== 2) throw new Error('Expected version 2');
+    manifest.attachments = [];
+    manifest.kanbanColumns = Array.from({ length: 1002 }, (_, index) => ({
+      ...manifest.kanbanColumns[0],
+      id: index === 0 ? 'source-column' : `column-${index}`,
+      name: `Stage ${index}`,
+      position: index
+    }));
+    const prepared = await prepareBackupImport(getDb(runtime.d1), runtime.bucket, userId, manifest, 'merge');
+    await finalizeBackupImport(runtime.d1, runtime.bucket, userId, prepared.importId);
+    const columns = await runtime.d1
+      .prepare('SELECT count(*) AS count, max(position) AS position FROM kanban_columns WHERE user_id = ?')
+      .bind(userId)
+      .first<{ count: number; position: number }>();
+    expect(columns).toEqual({ count: 1002, position: 1001 });
+    const cardCount = await runtime.d1.prepare(`
+      SELECT count(*) AS count FROM kanban_cards c JOIN kanban_columns col ON c.column_id = col.id
+      WHERE c.user_id = ? AND col.user_id = ?
+    `).bind(userId, userId).first<number>('count');
+    expect(cardCount).toBe(1);
   });
 
   it('keeps old data until every attachment is uploaded and finalization commits', async () => {

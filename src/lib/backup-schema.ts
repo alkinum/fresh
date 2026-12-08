@@ -74,7 +74,7 @@ const kanbanColumnSchema = z.object({
   id: z.string().min(1).max(100),
   boardId: z.string().min(1).max(100),
   name: z.string().min(1).max(60),
-  position: z.number().int().nonnegative().max(1000),
+  position: z.number().int().nonnegative(),
   createdAt: dateTime,
   updatedAt: dateTime
 });
@@ -94,7 +94,7 @@ const legacyManifestSchema = manifestBaseSchema.extend({ schemaVersion: z.litera
 const kanbanManifestSchema = manifestBaseSchema.extend({
   schemaVersion: z.literal(2),
   kanbanBoards: z.array(kanbanBoardSchema).max(30),
-  kanbanColumns: z.array(kanbanColumnSchema).max(360),
+  kanbanColumns: z.array(kanbanColumnSchema),
   kanbanCards: z.array(kanbanCardSchema).max(15_000)
 });
 
@@ -150,18 +150,11 @@ export const backupManifestSchema = z.union([legacyManifestSchema, kanbanManifes
   const columnIds = uniqueIds(manifest.kanbanColumns.map((column) => column.id), 'column', context);
   uniqueIds(manifest.kanbanCards.map((card) => card.id), 'card', context);
   const columnsById = new Map(manifest.kanbanColumns.map((column) => [column.id, column]));
-  const columnCounts = new Map<string, number>();
   const cardCounts = new Map<string, number>();
 
   for (const column of manifest.kanbanColumns) {
     if (!boardIds.has(column.boardId)) {
       context.addIssue({ code: 'custom', message: 'Backup contains a column without a board' });
-      break;
-    }
-    const count = (columnCounts.get(column.boardId) ?? 0) + 1;
-    columnCounts.set(column.boardId, count);
-    if (count > 12) {
-      context.addIssue({ code: 'custom', message: 'A restored board cannot contain more than 12 columns' });
       break;
     }
   }

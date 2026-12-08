@@ -99,7 +99,7 @@ describe('backup manifest validation', () => {
     expect(backupManifestSchema.safeParse(duplicateTagNames).success).toBe(false);
   });
 
-  it('enforces board column and card limits inside each board', () => {
+  it('accepts wide boards while preserving column ownership and card limits', () => {
     const board = {
       id: 'board-1',
       name: 'Board',
@@ -108,7 +108,7 @@ describe('backup manifest validation', () => {
       createdAt: timestamp,
       updatedAt: timestamp
     };
-    const columns = Array.from({ length: 13 }, (_, index) => ({
+    const columns = Array.from({ length: 1002 }, (_, index) => ({
       id: `column-${index}`,
       boardId: board.id,
       name: `Column ${index}`,
@@ -119,6 +119,24 @@ describe('backup manifest validation', () => {
     expect(backupManifestSchema.safeParse(manifest({
       kanbanBoards: [board],
       kanbanColumns: columns
+    })).success).toBe(true);
+    expect(backupManifestSchema.safeParse(manifest({
+      kanbanBoards: [board],
+      kanbanColumns: [{ ...columns[0], boardId: 'missing-board' }]
+    })).success).toBe(false);
+    expect(backupManifestSchema.safeParse(manifest({
+      kanbanBoards: [board],
+      kanbanColumns: columns,
+      kanbanCards: Array.from({ length: 501 }, (_, index) => ({
+        id: `card-${index}`,
+        boardId: board.id,
+        columnId: columns[0].id,
+        title: 'Card',
+        description: '',
+        position: index,
+        createdAt: timestamp,
+        updatedAt: timestamp
+      }))
     })).success).toBe(false);
   });
 
