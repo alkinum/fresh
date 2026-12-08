@@ -6,6 +6,7 @@
     LoaderCircle,
     LogOut,
     Palette,
+    Settings2,
     Upload,
     UserRound,
     X,
@@ -202,7 +203,7 @@
       <ConfirmDialog bind:this={confirmation} />
       <header>
         <div class="dialog-title">
-          <UserRound size={19} />
+          <Settings2 size={19} />
           <h2 id="settings-title">{t('Settings')}</h2>
         </div>
         <button class="icon-button" aria-label={t('Close settings')} disabled={locked} onclick={() => void dismiss()}
@@ -258,14 +259,16 @@
                   disabled={locked}
                   onchange={(event) => void changeAvatar(event.currentTarget.files?.[0] ?? null)}
                 />
-                <button class="secondary-button" disabled={locked} onclick={() => avatarInput?.click()}
-                  ><Upload size={14} />{t('Upload avatar')}</button
-                >
-                {#if user.image}<button
-                    class="settings-text-button"
-                    disabled={locked}
-                    onclick={() => void changeAvatar(null)}>{t('Remove avatar')}</button
-                  >{/if}
+                <div class="settings-avatar-actions">
+                  <button class="secondary-button" disabled={locked} onclick={() => avatarInput?.click()}
+                    ><Upload size={14} />{t('Upload avatar')}</button
+                  >
+                  {#if user.image}<button
+                      class="settings-text-button"
+                      disabled={locked}
+                      onclick={() => void changeAvatar(null)}>{t('Remove avatar')}</button
+                    >{/if}
+                </div>
                 <p class="settings-field-hint">{t('PNG, JPEG or WebP. Cropped to a square.')}</p>
               </div>
             </div>
@@ -321,6 +324,7 @@
                   {#each [{ value: 'auto', label: 'System' }, { value: 'light', label: 'Light' }, { value: 'dark', label: 'Dark' }] as theme (theme.value)}
                     <button
                       class:active={i18n.preferences.theme === theme.value}
+                      class:liquid-glass-surface={i18n.preferences.theme === theme.value}
                       aria-pressed={i18n.preferences.theme === theme.value}
                       disabled={locked}
                       onclick={() => void updatePreferences({ theme: theme.value as Preferences['theme'] })}

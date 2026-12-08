@@ -1,12 +1,13 @@
 {
   "name": "Fresh",
   "short_name": "Fresh",
+  "id": "/app",
   "description": "A fresh, focused notebook for rich Markdown notes.",
   "start_url": "/app",
   "scope": "/",
   "display": "standalone",
   "background_color": "#edf5f8",
-  "theme_color": "#5288e8",
+  "theme_color": "#edf5f8",
   "icons": [
     {
       "src": "/icon-192x192.png",

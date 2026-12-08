@@ -113,7 +113,7 @@
 
   $effect(() => {
     const contentSnapshot = content;
-    if (mode !== 'write') return;
+    if (hidden || mode !== 'write') return;
     const frame = requestAnimationFrame(() => {
       if (content === contentSnapshot) resizeTextarea();
     });
@@ -329,9 +329,18 @@
   }
 
   function keyboardSave(event: KeyboardEvent): void {
-    if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
-      event.preventDefault();
-      void save();
+    if (event.isComposing || event.keyCode === 229) return;
+    if (event.metaKey || event.ctrlKey) {
+      if (event.key === 'Enter') {
+        event.preventDefault();
+        void save();
+      } else if (!event.altKey && !event.shiftKey && event.key.toLowerCase() === 'b') {
+        event.preventDefault();
+        insertMarkdown('**', '**', 'bold');
+      } else if (!event.altKey && !event.shiftKey && event.key.toLowerCase() === 'i') {
+        event.preventDefault();
+        insertMarkdown('_', '_', 'italic');
+      }
     }
   }
 
@@ -352,34 +361,38 @@
     <legend class="sr-only">{t('Note editor')}</legend>
     <div class="format-toolbar">
       <fieldset class="format-tools" disabled={mode === 'preview'} aria-label={t('Formatting')}>
-        <button aria-label={t('Bold')} title={t('Bold')} onclick={() => insertMarkdown('**', '**', 'bold')}
-          ><Bold size={16} /></button
-        >
-        <button aria-label={t('Italic')} title={t('Italic')} onclick={() => insertMarkdown('_', '_', 'italic')}
-          ><Italic size={16} /></button
-        >
-        <button
-          aria-label={t('Title heading')}
-          title={t('Heading 1')}
-          onclick={() => insertMarkdown('# ', '', t('Title'))}><Heading1 size={16} /></button
-        >
-        <button aria-label={t('List')} title={t('List')} onclick={() => insertMarkdown('- ', '', 'item')}
-          ><List size={16} /></button
-        >
-        <button aria-label={t('Task list')} title={t('Task list')} onclick={() => insertMarkdown('- [ ] ', '', 'task')}
-          ><ListChecks size={16} /></button
-        >
-        <button aria-label={t('Code')} title={t('Code')} onclick={() => insertMarkdown('`', '`', 'code')}
-          ><Braces size={16} /></button
-        >
-        <button aria-label={t('Link')} title={t('Link')} onclick={() => insertMarkdown('[', '](https://)', 'label')}
-          ><Link size={16} /></button
-        >
-        <button
-          aria-label={t('Formula')}
-          title={t('KaTeX formula')}
-          onclick={() => insertMarkdown('$', '$', 'E = mc^2')}><Sigma size={16} /></button
-        >
+        <div class="format-tool-buttons">
+          <button aria-label={t('Bold')} title={t('Bold')} onclick={() => insertMarkdown('**', '**', 'bold')}
+            ><Bold size={16} /></button
+          >
+          <button aria-label={t('Italic')} title={t('Italic')} onclick={() => insertMarkdown('_', '_', 'italic')}
+            ><Italic size={16} /></button
+          >
+          <button
+            aria-label={t('Title heading')}
+            title={t('Heading 1')}
+            onclick={() => insertMarkdown('# ', '', t('Title'))}><Heading1 size={16} /></button
+          >
+          <button aria-label={t('List')} title={t('List')} onclick={() => insertMarkdown('- ', '', 'item')}
+            ><List size={16} /></button
+          >
+          <button
+            aria-label={t('Task list')}
+            title={t('Task list')}
+            onclick={() => insertMarkdown('- [ ] ', '', 'task')}><ListChecks size={16} /></button
+          >
+          <button aria-label={t('Code')} title={t('Code')} onclick={() => insertMarkdown('`', '`', 'code')}
+            ><Braces size={16} /></button
+          >
+          <button aria-label={t('Link')} title={t('Link')} onclick={() => insertMarkdown('[', '](https://)', 'label')}
+            ><Link size={16} /></button
+          >
+          <button
+            aria-label={t('Formula')}
+            title={t('KaTeX formula')}
+            onclick={() => insertMarkdown('$', '$', 'E = mc^2')}><Sigma size={16} /></button
+          >
+        </div>
         <label class="toolbar-upload liquid-glass-surface" title={t('Attach files')}>
           <Paperclip size={16} />
           <span class="sr-only">{t('Attach files')}</span>
@@ -455,8 +468,8 @@
       <ul class="pending-files" aria-label={t('Pending attachments')}>
         {#each pendingFiles as file, index (fileKey(file))}
           <li>
-            <Paperclip size={13} />
-            {file.name}
+            <Paperclip size={13} aria-hidden="true" />
+            <span class="pending-file-name" title={file.name}>{file.name}</span>
             <button
               aria-label={t('Remove {name}', { name: file.name })}
               onclick={() => (pendingFiles = pendingFiles.filter((_, i) => i !== index))}

@@ -61,6 +61,7 @@
     const currentColumns = columns;
     const options = {
       count,
+      gap: mobile ? 20 : 14,
       scrollMargin: margin,
       rangeExtractor,
       getItemKey: (index: number) => `${currentColumns}:${currentIds[index * currentColumns]}`,
@@ -89,6 +90,7 @@
     }
     const observer = new ResizeObserver(measure);
     observer.observe(node);
+    observer.observe(document.body);
     if (node.parentElement) observer.observe(node.parentElement);
     const composer = document.querySelector('.composer');
     if (composer) observer.observe(composer);

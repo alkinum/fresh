@@ -1,7 +1,15 @@
 import type { Locale } from './preferences';
+import { offlineTranslations } from './offline-page';
 
 // English source message, Simplified Chinese, Korean, Japanese.
 const translations = [
+  ...offlineTranslations,
+  [
+    'You are offline. Reconnect to save changes. Keep this page open to retain your draft.',
+    '当前已离线，联网后才能保存。请保持页面打开，以免丢失草稿。',
+    '오프라인입니다. 다시 연결하면 저장할 수 있습니다. 초안을 유지하려면 이 페이지를 열어 두세요.',
+    'オフラインです。保存には再接続が必要です。下書きを保持するには、このページを開いたままにしてください。',
+  ],
   ['Account settings', '账号设置', '계정 설정', 'アカウント設定'],
   ['Settings', '设置', '설정', '設定'],
   ['Settings sections', '设置分类', '설정 항목', '設定項目'],
@@ -123,6 +131,7 @@ const translations = [
   ['Clear search', '清除搜索', '검색 지우기', '検索をクリア'],
   ['Search', '搜索', '검색', '検索'],
   ['Clear', '清除', '지우기', 'クリア'],
+  ['Filter cards', '筛选卡片', '카드 필터', 'カードを絞り込む'],
   ['Skip to content', '跳到正文', '본문으로 건너뛰기', '本文へスキップ'],
   ['No matching notes', '没有匹配的笔记', '일치하는 노트가 없습니다', '一致するノートがありません'],
   [
@@ -297,6 +306,8 @@ const translations = [
   ['Optional details', '补充说明（可选）', '추가 설명 (선택)', '詳細（任意）'],
   ['Move left', '向左移动', '왼쪽으로 이동', '左へ移動'],
   ['Move right', '向右移动', '오른쪽으로 이동', '右へ移動'],
+  ['Move up', '向上移动', '위로 이동', '上へ移動'],
+  ['Move down', '向下移动', '아래로 이동', '下へ移動'],
   ['Card added', '卡片已添加', '카드를 추가했습니다', 'カードを追加しました'],
   ['Card updated', '卡片已更新', '카드를 수정했습니다', 'カードを更新しました'],
   ['Card deleted', '卡片已删除', '카드를 삭제했습니다', 'カードを削除しました'],
@@ -777,6 +788,57 @@ const translations = [
     '笔记、清单和小小计划',
     '노트, 목록 그리고 작은 계획',
     'ノート、リスト、そして小さな計画',
+  ],
+  ['Scroll columns', '横向浏览列', '열 스크롤', '列をスクロール'],
+  ['Scroll columns left', '向左滚动列', '열을 왼쪽으로 스크롤', '列を左にスクロール'],
+  ['Scroll columns right', '向右滚动列', '열을 오른쪽으로 스크롤', '列を右にスクロール'],
+  ['Keep adding', '连续添加', '계속 추가', '連続追加'],
+  ['Adding…', '添加中…', '추가 중…', '追加中…'],
+  [
+    'Enter to add · Shift+Enter for a new line',
+    'Enter 添加 · Shift+Enter 换行',
+    'Enter로 추가 · Shift+Enter로 줄 바꿈',
+    'Enterで追加 · Shift+Enterで改行',
+  ],
+  [
+    'Your changes have not been saved.',
+    '你的更改尚未保存。',
+    '변경 사항이 저장되지 않았습니다.',
+    '変更はまだ保存されていません。',
+  ],
+  ['Could not move board', '无法移动看板', '보드를 이동하지 못했습니다', 'ボードを移動できませんでした'],
+  ['Could not move column', '无法移动列', '열을 이동하지 못했습니다', '列を移動できませんでした'],
+  ['Card duplicated', '卡片已复制副本', '카드를 복제했습니다', 'カードを複製しました'],
+  ['Could not duplicate card', '无法复制卡片副本', '카드를 복제하지 못했습니다', 'カードを複製できませんでした'],
+  ['Card copied', '卡片已复制', '카드를 복사했습니다', 'カードをコピーしました'],
+  ['Could not copy card', '无法复制卡片', '카드를 복사하지 못했습니다', 'カードをコピーできませんでした'],
+  ['Duplicate', '创建副本', '복제', '複製'],
+  ['Copy card', '复制卡片', '카드 복사', 'カードをコピー'],
+  ['Double-click to rename', '双击重命名', '더블 클릭하여 이름 변경', 'ダブルクリックで名前を変更'],
+  [
+    'No cards match “{query}”.',
+    '没有与“{query}”匹配的卡片。',
+    '‘{query}’과(와) 일치하는 카드가 없습니다.',
+    '「{query}」に一致するカードはありません。',
+  ],
+  ['Clear filter', '清除筛选', '필터 지우기', '絞り込みをクリア'],
+  [
+    '“{name}” and its 1 card will be permanently deleted.',
+    '“{name}”及其中的 1 张卡片将被永久删除。',
+    '‘{name}’과(와) 카드 1개를 영구적으로 삭제합니다.',
+    '「{name}」と1枚のカードを完全に削除します。',
+  ],
+  [
+    '{done} of {total} tasks completed',
+    '已完成 {done}/{total} 项任务',
+    '할 일 {total}개 중 {done}개 완료',
+    '{total}件中{done}件のタスクが完了',
+  ],
+  [
+    'Optional details (Markdown supported)',
+    '补充说明（可选，支持 Markdown）',
+    '추가 설명 (선택, Markdown 지원)',
+    '詳細（任意・Markdown対応）',
   ],
 ] as const;
 

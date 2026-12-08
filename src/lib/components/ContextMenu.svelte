@@ -178,6 +178,11 @@
       if (!menuElement?.contains(event.target as Node)) onClose();
     }
 
+    function closeFromScroll(event: Event): void {
+      if (event.target instanceof Node && menuElement?.contains(event.target)) return;
+      onClose();
+    }
+
     function closeFromViewport(): void {
       onClose();
     }
@@ -185,13 +190,13 @@
     window.addEventListener('pointerdown', closeFromPointer, true);
     window.addEventListener('contextmenu', closeFromPointer, true);
     window.addEventListener('resize', closeFromViewport);
-    window.addEventListener('scroll', closeFromViewport, true);
+    window.addEventListener('scroll', closeFromScroll, true);
 
     return () => {
       window.removeEventListener('pointerdown', closeFromPointer, true);
       window.removeEventListener('contextmenu', closeFromPointer, true);
       window.removeEventListener('resize', closeFromViewport);
-      window.removeEventListener('scroll', closeFromViewport, true);
+      window.removeEventListener('scroll', closeFromScroll, true);
     };
   });
 </script>

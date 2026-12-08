@@ -39,6 +39,19 @@
     onBusyChange?.(busy);
   });
 
+  $effect(() => {
+    if (!open && !busy) {
+      password = '';
+      confirmation = '';
+      if (!pendingFinalizeUrl) {
+        backupFile = null;
+        importMode = 'merge';
+        replaceConfirmed = false;
+        progress = '';
+      }
+    }
+  });
+
   function dismiss(): void {
     if (busy) return;
     password = '';

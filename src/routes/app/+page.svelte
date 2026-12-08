@@ -52,6 +52,7 @@
   let loading = $state(false);
   let loadError = $state('');
   let composer = $state<NoteComposer>();
+  let kanban = $state<KanbanWorkspace>();
   let confirmation = $state<ConfirmDialog>();
   let searchTimer: ReturnType<typeof setTimeout> | undefined;
   let allowNavigation = false;
@@ -201,11 +202,11 @@
   );
 
   beforeNavigate((navigation) => {
-    if (allowNavigation || !composer?.hasUnsavedChanges()) return;
+    if (allowNavigation || (!composer?.hasUnsavedChanges() && !kanban?.hasUnsavedChanges())) return;
     navigation.cancel();
     if (!navigation.willUnload && navigation.to) {
       const destination = navigation.to.url;
-      void composer.canDiscard().then(async (confirmed) => {
+      void canDiscardWorkspace().then(async (confirmed) => {
         if (!confirmed) return;
         allowNavigation = true;
         try {
@@ -354,13 +355,22 @@
     void loadNotes();
   }
 
-  function changeWorkspace(workspace: 'notes' | 'kanban'): void {
-    activeWorkspace = workspace;
+  async function canDiscardWorkspace(): Promise<boolean> {
+    if (kanban && !(await kanban.canDiscard())) return false;
+    return (await composer?.canDiscard()) ?? true;
   }
 
-  function selectBoard(id: string | null): void {
+  async function changeWorkspace(workspace: 'notes' | 'kanban'): Promise<boolean> {
+    if (workspace !== activeWorkspace && kanban && !(await kanban.canDiscard())) return false;
+    activeWorkspace = workspace;
+    return true;
+  }
+
+  async function selectBoard(id: string | null): Promise<boolean> {
+    if (id !== activeBoardId && kanban && !(await kanban.canDiscard())) return false;
     activeBoardId = id;
     activeWorkspace = 'kanban';
+    return true;
   }
 
   function changeTag(id: string | null): void {
@@ -506,7 +516,7 @@
   async function logout(): Promise<void> {
     sidebarOpen = false;
     await tick();
-    if (!(await composer?.canDiscard())) return;
+    if (!(await canDiscardWorkspace())) return;
     try {
       const result = await authClient.signOut();
       if (result.error) throw new Error(result.error.message ?? t('Could not sign out'));
@@ -561,6 +571,7 @@
         class="icon-button"
         data-modal-fallback-focus
         aria-label={t('Open navigation')}
+        aria-expanded={sidebarOpen}
         title={t('Menu')}
         onclick={() => (sidebarOpen = true)}
       >
@@ -571,7 +582,7 @@
         <strong>Fresh</strong>
       </div>
       <button
-        class="icon-button"
+        class="icon-button mobile-create"
         aria-label={activeWorkspace === 'notes' ? t('New note') : t('New board')}
         title={activeWorkspace === 'notes' ? t('New note') : t('New board')}
         onclick={() => (activeWorkspace === 'notes' ? void focusComposer(null) : (createBoardRequest += 1))}
@@ -707,11 +718,16 @@
       </div>
       {#if activeWorkspace === 'kanban'}
         <KanbanWorkspace
+          bind:this={kanban}
           initialBoards={kanbanBoards}
           {activeBoardId}
           createRequest={createBoardRequest}
+          onCreateRequestHandled={() => (createBoardRequest = 0)}
           onBoardsChange={(boards) => (kanbanBoards = boards)}
-          onSelectBoard={selectBoard}
+          onSelectBoard={(id) => {
+            activeBoardId = id;
+            activeWorkspace = 'kanban';
+          }}
           onError={(message) => showToast(message, 'error')}
           onSuccess={(message) => showToast(message)}
         />
@@ -725,7 +741,7 @@
 <SettingsDialog
   open={settingsOpen}
   user={accountUser}
-  hasUnsavedChanges={composer?.hasUnsavedChanges() ?? false}
+  hasUnsavedChanges={(composer?.hasUnsavedChanges() ?? false) || (kanban?.hasUnsavedChanges() ?? false)}
   onClose={() => (settingsOpen = false)}
   onProfileChange={(profile) => (accountProfilePatch = { ...accountProfilePatch, ...profile })}
   onLogout={() => void logout()}

@@ -223,7 +223,7 @@
       ></a
     >
     <p>{t('For notes, lists, and the lovely in-between.')}</p>
-    <a class="source-link" href="https://github.com/alkinum/fresh" target="_blank" rel="noreferrer"
+    <a class="source-link" href="https://github.com/alkinum/fresh" target="_blank" rel="noopener noreferrer"
       ><GitHubIcon size={16} /> {t('Open source')} <span>↗</span></a
     >
   </footer>
@@ -938,8 +938,23 @@
     font-size: 11px;
   }
 
+  :global(:root[data-theme='dark']) .landing-page {
+    --mint: #203d37;
+    --mint-ink: #9bd7b9;
+    --peach: #443238;
+    --peach-ink: #efb9a4;
+    --paper: #19293a;
+    --paper-line: #304254;
+  }
+  :global(:root[data-theme='dark']) .hero h1 {
+    color: #a8c7ff;
+  }
+  :global(:root[data-theme='dark']) .paper-top > :global(svg) {
+    color: #f0c16b;
+  }
+
   @media (prefers-color-scheme: dark) {
-    .landing-page {
+    :global(:root:not([data-theme='light'])) .landing-page {
       --mint: #203d37;
       --mint-ink: #9bd7b9;
       --peach: #443238;
@@ -947,10 +962,10 @@
       --paper: #19293a;
       --paper-line: #304254;
     }
-    .hero h1 {
+    :global(:root:not([data-theme='light'])) .hero h1 {
       color: #a8c7ff;
     }
-    .paper-top > :global(svg) {
+    :global(:root:not([data-theme='light'])) .paper-top > :global(svg) {
       color: #f0c16b;
     }
   }

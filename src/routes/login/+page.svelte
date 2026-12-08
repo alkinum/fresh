@@ -4,6 +4,7 @@
   const t = i18n.t;
 
   import { resolve } from '$app/paths';
+  import { onMount } from 'svelte';
   import { AlertCircle, Fingerprint, LoaderCircle } from '@lucide/svelte';
   import { authClient } from '$lib/auth-client';
   import GitHubIcon from '$lib/components/GitHubIcon.svelte';
@@ -12,9 +13,11 @@
   let { data }: { data: PageData } = $props();
   let authenticating = $state<'github' | 'passkey' | null>(null);
   let errorMessage = $state('');
-  let passkeySupported = $derived(
-    typeof window !== 'undefined' && window.isSecureContext && 'PublicKeyCredential' in window,
-  );
+  let passkeySupported = $state(true);
+
+  onMount(() => {
+    passkeySupported = window.isSecureContext && 'PublicKeyCredential' in window;
+  });
 
   async function signIn(): Promise<void> {
     if (!data.githubAuthConfigured || authenticating) return;

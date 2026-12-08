@@ -59,8 +59,8 @@
     onView: (view: 'all' | 'favorites') => void;
     onTag: (id: string | null) => void;
     onCopyTag: (tag: TagDto) => void;
-    onWorkspace: (workspace: 'notes' | 'kanban') => void;
-    onBoard: (id: string) => void;
+    onWorkspace: (workspace: 'notes' | 'kanban') => Promise<boolean> | boolean | void;
+    onBoard: (id: string) => Promise<boolean> | boolean | void;
     onCopyBoard: (board: KanbanBoardSummaryDto) => void;
     onCreateBoard: () => void;
     onSettings: () => void;
@@ -87,17 +87,16 @@
         : { kind, item: item as KanbanBoardSummaryDto, ...common };
   }
 
-  function showNavigationItem(): void {
+  async function showNavigationItem(): Promise<void> {
     if (!navigationMenu) return;
     const current = navigationMenu;
     navigationMenu = null;
     if (current.kind === 'tag') {
-      onWorkspace('notes');
+      if ((await onWorkspace('notes')) === false) return;
       onView('all');
       onTag(current.item.id);
     } else {
-      onWorkspace('kanban');
-      onBoard(current.item.id);
+      if ((await onBoard(current.item.id)) === false) return;
     }
     onClose();
   }
@@ -134,8 +133,8 @@
       class:active={activeWorkspace === 'notes' && activeView === 'all' && activeTagId === null}
       class:liquid-glass-surface={activeWorkspace === 'notes' && activeView === 'all' && activeTagId === null}
       aria-pressed={activeWorkspace === 'notes' && activeView === 'all' && activeTagId === null}
-      onclick={() => {
-        onWorkspace('notes');
+      onclick={async () => {
+        if ((await onWorkspace('notes')) === false) return;
         onView('all');
         onTag(null);
         onClose();
@@ -148,8 +147,8 @@
       class:active={activeWorkspace === 'notes' && activeView === 'favorites'}
       class:liquid-glass-surface={activeWorkspace === 'notes' && activeView === 'favorites'}
       aria-pressed={activeWorkspace === 'notes' && activeView === 'favorites'}
-      onclick={() => {
-        onWorkspace('notes');
+      onclick={async () => {
+        if ((await onWorkspace('notes')) === false) return;
         onView('favorites');
         onClose();
       }}
@@ -161,8 +160,8 @@
       class:active={activeWorkspace === 'kanban'}
       class:liquid-glass-surface={activeWorkspace === 'kanban'}
       aria-pressed={activeWorkspace === 'kanban'}
-      onclick={() => {
-        onWorkspace('kanban');
+      onclick={async () => {
+        if ((await onWorkspace('kanban')) === false) return;
         onClose();
       }}
     >
@@ -208,8 +207,8 @@
             class:active={activeBoardId === board.id}
             class:liquid-glass-surface={activeBoardId === board.id}
             aria-pressed={activeWorkspace === 'kanban' && activeBoardId === board.id}
-            onclick={() => {
-              onBoard(board.id);
+            onclick={async () => {
+              if ((await onBoard(board.id)) === false) return;
               onClose();
             }}
             oncontextmenu={(event) => openNavigationContextMenu(event, 'board', board)}
@@ -258,7 +257,7 @@
     onClose={() => (navigationMenu = null)}
   >
     {#if navigationMenu.kind === 'tag'}
-      <button role="menuitem" tabindex="-1" onclick={showNavigationItem}>
+      <button role="menuitem" tabindex="-1" onclick={() => void showNavigationItem()}>
         <Tags size={15} aria-hidden="true" />
         <span>{t('Show notes')}</span>
       </button>
@@ -267,7 +266,7 @@
         <span>{t('Copy tag')}</span>
       </button>
     {:else}
-      <button role="menuitem" tabindex="-1" onclick={showNavigationItem}>
+      <button role="menuitem" tabindex="-1" onclick={() => void showNavigationItem()}>
         <LayoutDashboard size={15} aria-hidden="true" />
         <span>{t('Open board')}</span>
       </button>

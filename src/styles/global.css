@@ -53,9 +53,9 @@
   --glass-tint: rgba(255, 255, 255, 0.28);
   --glass-tint-strong: rgba(255, 255, 255, 0.46);
   --glass-rim: rgba(255, 255, 255, 0.84);
-  --glass-rim-soft: rgba(82, 136, 232, 0.2);
+  --glass-rim-soft: rgba(82, 136, 232, 0.08);
   --glass-specular: rgba(255, 255, 255, 0.74);
-  --glass-chroma: rgba(110, 174, 255, 0.2);
+  --glass-chroma: rgba(110, 174, 255, 0.06);
   --glass-depth: rgba(55, 82, 113, 0.16);
   --nav-active-bg: rgba(185, 215, 255, 0.34);
   --nav-active-border: rgba(255, 255, 255, 0.72);
@@ -92,6 +92,8 @@
   --shadow-sm: 0 8px 22px rgba(70, 94, 119, 0.1);
   --shadow: 0 18px 46px rgba(70, 94, 119, 0.14);
   --shadow-lg: 0 30px 90px rgba(70, 94, 119, 0.2);
+  --tag-text-weight: 48%;
+  --tag-text-mix: var(--text);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -144,9 +146,9 @@
     --glass-tint: rgba(67, 107, 158, 0.12);
     --glass-tint-strong: rgba(67, 107, 158, 0.22);
     --glass-rim: rgba(193, 224, 255, 0.3);
-    --glass-rim-soft: rgba(110, 159, 245, 0.26);
+    --glass-rim-soft: rgba(110, 159, 245, 0.1);
     --glass-specular: rgba(255, 255, 255, 0.17);
-    --glass-chroma: rgba(102, 178, 255, 0.2);
+    --glass-chroma: rgba(102, 178, 255, 0.07);
     --glass-depth: rgba(0, 0, 0, 0.3);
     --nav-active-bg: rgba(78, 130, 204, 0.24);
     --nav-active-border: rgba(170, 207, 255, 0.2);
@@ -177,6 +179,8 @@
     --shadow-sm: 0 8px 22px rgba(2, 8, 16, 0.26);
     --shadow: 0 18px 46px rgba(2, 8, 16, 0.34);
     --shadow-lg: 0 30px 90px rgba(1, 5, 12, 0.48);
+    --tag-text-weight: 78%;
+    --tag-text-mix: #ffffff;
   }
 
   .brand-mark img {
@@ -225,6 +229,7 @@ button:disabled {
   font-weight: 750;
   line-height: 1.25;
   overflow-wrap: anywhere;
+  text-wrap: balance;
 }
 .workspace-eyebrow {
   color: var(--muted);
@@ -388,6 +393,7 @@ button:disabled {
 .confirmation-copy h2 {
   margin: 0 0 10px;
   font-size: 20px;
+  text-wrap: balance;
 }
 .confirmation-copy p {
   margin: 0;
@@ -441,7 +447,9 @@ button:focus-visible,
 a:focus-visible,
 input:focus-visible,
 textarea:focus-visible,
-summary:focus-visible {
+select:focus-visible,
+summary:focus-visible,
+[tabindex]:focus-visible {
   outline: 2px solid var(--primary);
   outline-offset: 2px;
 }
@@ -609,6 +617,7 @@ summary:focus-visible {
   font-size: clamp(28px, 4vw, 34px);
   line-height: 1.15;
   font-weight: 750;
+  text-wrap: balance;
 }
 
 .login-copy p {
@@ -1027,7 +1036,7 @@ summary:focus-visible {
 .icon-button,
 .note-actions > button,
 .menu-wrap > button,
-.format-tools > button,
+.format-tool-buttons > button,
 .toolbar-upload {
   width: 32px;
   height: 32px;
@@ -1049,7 +1058,7 @@ summary:focus-visible {
 .icon-button:hover,
 .note-actions > button:hover,
 .menu-wrap > button:hover,
-.format-tools > button:hover,
+.format-tool-buttons > button:hover,
 .toolbar-upload:hover {
   color: var(--text);
   background: var(--surface-hover);
@@ -1134,11 +1143,18 @@ summary:focus-visible {
   display: flex;
   align-items: center;
   gap: 2px;
+}
+
+.format-tool-buttons {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 2px;
   overflow-x: auto;
   scrollbar-width: none;
 }
 
-.format-tools::-webkit-scrollbar {
+.format-tool-buttons::-webkit-scrollbar {
   display: none;
 }
 
@@ -1246,6 +1262,18 @@ summary:focus-visible {
   background: var(--surface);
   box-shadow: var(--shadow-sm);
   font-size: 11px;
+  white-space: nowrap;
+}
+
+.pending-files > li > svg,
+.pending-files > li > button {
+  flex: 0 0 auto;
+}
+
+.pending-file-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
@@ -1363,6 +1391,8 @@ summary:focus-visible {
 
 .search-box:focus-within {
   box-shadow: 0 0 0 3px var(--primary-ring);
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
 }
 
 .search-box input {
@@ -1435,6 +1465,44 @@ summary:focus-visible {
   margin-bottom: 16px;
 }
 
+.kanban-board-switcher-copy {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  flex: 0 0 auto;
+  color: var(--text-strong);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.kanban-board-switcher-copy svg {
+  color: var(--primary-hover);
+}
+
+@property --fade-start {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --fade-end {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+@keyframes reveal-fade-start {
+  to {
+    --fade-start: var(--fade-size);
+  }
+}
+
+@keyframes hide-fade-end {
+  from {
+    --fade-end: var(--fade-size);
+  }
+}
+
 .board-tabs {
   min-width: 0;
   flex: 1;
@@ -1447,6 +1515,70 @@ summary:focus-visible {
   background: var(--surface-subtle);
   box-shadow: inset 0 1px 4px var(--glass-lowlight);
   scrollbar-width: none;
+  scroll-padding-inline: 24px;
+  --fade-size: 24px;
+  --fade-dir: right;
+  --fade-start-pos: 0;
+  --fade-end-pos: 100%;
+  mask:
+    linear-gradient(black, black) no-clip subtract,
+    linear-gradient(to var(--fade-dir), black, transparent) var(--fade-start-pos) 0 / var(--fade-start) 100% no-repeat
+      no-clip,
+    linear-gradient(to var(--fade-dir), transparent, black) var(--fade-end-pos) 0 / var(--fade-end) 100% no-repeat
+      no-clip;
+}
+
+.board-tabs:dir(rtl),
+.kanban-columns:dir(rtl) {
+  --fade-dir: left;
+  --fade-start-pos: 100%;
+  --fade-end-pos: 0;
+}
+
+@supports (animation-timeline: scroll(self inline)) {
+  @media (prefers-reduced-motion: no-preference) {
+    .board-tabs,
+    .kanban-columns {
+      animation:
+        reveal-fade-start linear both,
+        hide-fade-end linear both;
+      animation-timeline: scroll(self inline);
+      animation-range:
+        0 var(--fade-size),
+        calc(100% - var(--fade-size)) 100%;
+    }
+  }
+}
+
+@supports not (animation-timeline: scroll(self inline)) {
+  .board-tabs,
+  .kanban-columns {
+    transition:
+      --fade-start 160ms ease,
+      --fade-end 160ms ease;
+  }
+
+  .board-tabs.more-start,
+  .kanban-columns.more-start {
+    --fade-start: var(--fade-size);
+  }
+
+  .board-tabs.more-end,
+  .kanban-columns.more-end {
+    --fade-end: var(--fade-size);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .board-tabs.more-start,
+  .kanban-columns.more-start {
+    --fade-start: var(--fade-size);
+  }
+
+  .board-tabs.more-end,
+  .kanban-columns.more-end {
+    --fade-end: var(--fade-size);
+  }
 }
 
 .board-tabs::-webkit-scrollbar {
@@ -1538,6 +1670,104 @@ summary:focus-visible {
   padding: 3px 2px;
 }
 
+.kanban-board-tools {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin: 0 2px 14px;
+}
+
+.kanban-scroll-controls {
+  display: flex;
+  gap: 2px;
+  margin-left: auto;
+}
+
+.kanban-scroll-controls .icon-button {
+  width: 34px;
+  height: 34px;
+  border: 1px solid var(--border-soft);
+  background: var(--surface);
+  box-shadow: none;
+}
+
+.kanban-scroll-controls .icon-button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.kanban-toolbar-add {
+  min-height: 34px;
+  padding: 6px 10px;
+  font-size: 12px;
+  box-shadow: none;
+}
+
+.kanban-filter {
+  min-width: 0;
+  width: 260px;
+  height: 34px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 9px;
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-control);
+  color: var(--faint);
+  background: var(--surface);
+  box-shadow: inset 0 1px 3px var(--glass-lowlight);
+}
+
+.kanban-filter:focus-within {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px var(--primary-ring);
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
+}
+
+.kanban-filter input {
+  min-width: 0;
+  flex: 1;
+  border: 0;
+  outline: 0;
+  color: var(--text);
+  background: transparent;
+  font: inherit;
+  font-size: 12px;
+}
+
+.kanban-filter input::placeholder {
+  color: var(--faint);
+}
+
+.kanban-filter span {
+  min-width: 19px;
+  padding: 2px 5px;
+  border-radius: 6px;
+  color: var(--muted);
+  background: var(--surface-subtle);
+  font-size: 10px;
+  text-align: center;
+}
+
+.kanban-clear-filter {
+  display: grid;
+  place-items: center;
+  padding: 5px;
+  border: 0;
+  border-radius: var(--radius-small);
+  color: var(--muted);
+  background: transparent;
+  cursor: pointer;
+  font-size: 11px;
+}
+
+.kanban-clear-filter:hover {
+  color: var(--text);
+  background: var(--surface-hover);
+}
+
 .kanban-board-title {
   min-width: 0;
   display: flex;
@@ -1566,6 +1796,7 @@ summary:focus-visible {
   line-height: 1.3;
   text-overflow: ellipsis;
   white-space: nowrap;
+  text-wrap: balance;
 }
 
 .kanban-board-title p {
@@ -1574,17 +1805,55 @@ summary:focus-visible {
   font-size: 12px;
 }
 
+.kanban-filter-empty {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 0 2px 14px;
+  padding: 11px 14px;
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 12px;
+}
+
 .kanban-columns {
   min-width: 0;
   display: grid;
-  grid-auto-columns: minmax(288px, 320px);
+  grid-auto-columns: 304px;
   grid-auto-flow: column;
   align-items: start;
   gap: 13px;
   overflow-x: auto;
-  padding: 2px 2px 18px;
-  scroll-snap-type: x proximity;
+  padding: 4px 10px 18px;
+  margin-inline: -6px;
+  scrollbar-width: auto;
+  scrollbar-color: var(--border) transparent;
   overscroll-behavior-inline: contain;
+  scroll-padding-inline: 28px;
+  --fade-size: 28px;
+  --fade-dir: right;
+  --fade-start-pos: 0;
+  --fade-end-pos: 100%;
+  mask:
+    linear-gradient(black, black) no-clip subtract,
+    linear-gradient(to var(--fade-dir), black, transparent) var(--fade-start-pos) 0 / var(--fade-start) 100% no-repeat
+      no-clip,
+    linear-gradient(to var(--fade-dir), transparent, black) var(--fade-end-pos) 0 / var(--fade-end) 100% no-repeat
+      no-clip;
+}
+
+@media (forced-colors: active) {
+  .kanban-column.column-drop-before::before,
+  .kanban-column.column-drop-after::after,
+  .kanban-card.drop-before::before,
+  .kanban-card-list.drop-at-end::after {
+    background: Highlight;
+    box-shadow: none;
+  }
 }
 
 .kanban-column {
@@ -1596,10 +1865,40 @@ summary:focus-visible {
   border: 1px solid var(--border-soft);
   border-radius: var(--radius-panel);
   background: var(--surface-raised);
-  box-shadow:
-    inset 0 1px 0 var(--glass-highlight),
-    var(--shadow-sm);
-  scroll-snap-align: start;
+  box-shadow: inset 0 1px 0 var(--glass-highlight);
+  transition:
+    opacity 150ms ease,
+    border-color 150ms ease;
+}
+
+.kanban-column.column-dragging {
+  opacity: 0.45;
+}
+
+.kanban-column.column-busy {
+  cursor: progress;
+}
+
+.kanban-column.column-drop-before::before,
+.kanban-column.column-drop-after::after {
+  content: '';
+  position: absolute;
+  top: 8px;
+  bottom: 8px;
+  width: 3px;
+  border-radius: 3px;
+  background: var(--board-color);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--board-color), transparent 76%);
+  pointer-events: none;
+  z-index: 3;
+}
+
+.kanban-column.column-drop-before::before {
+  left: -8px;
+}
+
+.kanban-column.column-drop-after::after {
+  right: -8px;
 }
 
 .kanban-column > header {
@@ -1609,6 +1908,16 @@ summary:focus-visible {
   justify-content: space-between;
   gap: 8px;
   padding: 8px 8px 7px 11px;
+}
+
+.kanban-column > header[draggable='true'] {
+  cursor: grab;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.kanban-columns.dragging-columns .kanban-column > header[draggable='true'] {
+  cursor: grabbing;
 }
 
 .kanban-column-title {
@@ -1673,7 +1982,8 @@ summary:focus-visible {
 }
 
 .kanban-card-list {
-  min-height: 76px;
+  position: relative;
+  min-height: 40px;
   display: grid;
   align-content: start;
   gap: 8px;
@@ -1686,13 +1996,18 @@ summary:focus-visible {
 }
 
 .kanban-card-list.drag-target {
-  background: var(--primary-soft);
-  box-shadow: 0 0 0 2px var(--primary-ring);
+  background: color-mix(in srgb, var(--primary-soft), transparent 35%);
+  box-shadow: inset 0 0 0 1px var(--primary-ring);
 }
 
-.kanban-card-list.composing:empty {
+.kanban-card-list:empty:not(.drag-target) {
   min-height: 0;
   padding-block: 0;
+}
+
+.kanban-columns.dragging-cards .kanban-card-list:empty {
+  min-height: 64px;
+  border: 1px dashed var(--border);
 }
 
 .kanban-card {
@@ -1705,12 +2020,44 @@ summary:focus-visible {
   box-shadow:
     inset 0 1px 0 var(--glass-highlight),
     0 2px 5px var(--glass-lowlight);
-  cursor: grab;
+  cursor: default;
   transition:
     transform 150ms ease,
     border-color 150ms ease,
     box-shadow 150ms ease,
     opacity 150ms ease;
+}
+
+.kanban-card[draggable='true'] {
+  cursor: grab;
+}
+
+.kanban-columns.filtered .kanban-drag-handle {
+  opacity: 0.3;
+}
+
+.kanban-card.drop-before::before {
+  content: '';
+  position: absolute;
+  inset: -6px 2px auto;
+  height: 3px;
+  border-radius: 3px;
+  background: var(--board-color);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--board-color), transparent 76%);
+  pointer-events: none;
+  z-index: 2;
+}
+
+.kanban-card-list.drop-at-end::after {
+  content: '';
+  position: absolute;
+  inset: auto 2px -5px;
+  height: 3px;
+  border-radius: 3px;
+  background: var(--board-color);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--board-color), transparent 76%);
+  pointer-events: none;
+  z-index: 2;
 }
 
 .kanban-card:hover {
@@ -1743,6 +2090,10 @@ summary:focus-visible {
   color: var(--faint);
 }
 
+.kanban-drag-handle svg {
+  display: block;
+}
+
 .kanban-card-open {
   min-width: 0;
   padding: 2px 0;
@@ -1754,6 +2105,7 @@ summary:focus-visible {
   font-weight: 700;
   line-height: 1.45;
   overflow-wrap: anywhere;
+  white-space: pre-wrap;
   text-align: left;
 }
 
@@ -1778,9 +2130,33 @@ summary:focus-visible {
 
 .kanban-card > footer {
   display: flex;
-  justify-content: flex-end;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
   margin-top: 8px;
   padding-left: 20px;
+}
+
+.kanban-card > footer > time {
+  margin-left: auto;
+}
+
+.kanban-card-tasks {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: var(--surface-subtle);
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 650;
+  line-height: 1.2;
+}
+
+.kanban-card-tasks.complete {
+  background: var(--success-soft);
+  color: var(--success-text);
 }
 
 .kanban-card time {
@@ -1805,35 +2181,61 @@ summary:focus-visible {
 }
 
 .kanban-add-card:hover {
-  color: var(--text);
-  background: var(--surface-hover);
+  color: var(--primary);
+  background: var(--primary-soft);
 }
 
 .kanban-add-card-form {
   display: grid;
-  gap: 9px;
-  margin: 2px 9px 10px;
+  gap: 8px;
+  margin: 6px 9px 11px;
 }
 
 .kanban-add-card-form textarea {
   width: 100%;
-  min-height: 86px;
-  max-height: 240px;
+  min-height: 88px;
+  max-height: 220px;
   padding: 10px 11px;
   border: 1px solid var(--border);
   border-radius: var(--radius-small);
-  resize: vertical;
+  resize: none;
   color: var(--text);
   background: var(--surface);
-  box-shadow: var(--shadow-sm);
+  box-shadow: 0 1px 2px var(--glass-lowlight);
   font-size: 13px;
   line-height: 1.5;
+}
+
+.kanban-add-card-form textarea:focus-visible {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 2px var(--primary-ring);
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
+}
+
+.kanban-keep-adding {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 11px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.kanban-keep-adding input {
+  width: 13px;
+  height: 13px;
+  margin: 0;
+  accent-color: var(--primary);
 }
 
 .kanban-add-card-actions,
 .kanban-new-column form > div {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 5px;
 }
 
@@ -1867,8 +2269,7 @@ summary:focus-visible {
   color: var(--text);
 }
 .kanban-add-card-hint {
-  margin-left: auto;
-  padding-right: 2px;
+  margin: 0;
   color: var(--faint);
   font-size: 11px;
 }
@@ -1882,13 +2283,24 @@ summary:focus-visible {
   opacity: 0.5;
 }
 .kanban-add-card-actions .primary-button {
-  min-width: 100px;
+  min-width: 88px;
 }
 
 @media (pointer: coarse) {
   .kanban-add-card-actions .primary-button,
-  .kanban-cancel-card {
+  .kanban-cancel-card,
+  .kanban-add-card,
+  .kanban-keep-adding,
+  .kanban-toolbar-add {
     min-height: 44px;
+  }
+  .kanban-scroll-controls .icon-button {
+    width: 44px;
+    height: 44px;
+  }
+  .kanban-add-card-form textarea,
+  .kanban-new-column input {
+    font-size: 16px;
   }
   .kanban-add-card-hint {
     display: none;
@@ -1942,12 +2354,31 @@ summary:focus-visible {
 .kanban-load-error {
   flex-direction: column;
   padding: 28px;
-  color: var(--danger);
+  color: var(--danger-text);
   text-align: center;
 }
 
 .kanban-load-error .primary-button {
   min-width: 88px;
+}
+
+.kanban-board-tools + .kanban-columns {
+  scroll-margin-inline: 2px;
+}
+
+.kanban-inline-error,
+.kanban-dialog-error {
+  margin: 0 2px 9px;
+  color: var(--danger-text);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.kanban-dialog-error {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: var(--radius-small);
+  background: var(--danger-soft);
 }
 
 .kanban-empty .primary-button {
@@ -1956,6 +2387,85 @@ summary:focus-visible {
 
 .kanban-dialog {
   width: min(460px, 100%);
+}
+
+.card-dialog {
+  width: min(540px, 100%);
+}
+
+.dialog-field-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.dialog-field-label small,
+.dialog-char-count {
+  color: var(--faint);
+  font-size: 10px;
+  font-weight: 500;
+}
+
+.dialog-char-count {
+  text-align: right;
+}
+
+.card-description-field {
+  display: grid;
+  gap: 7px;
+}
+
+.card-description-header {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.card-description-header > label {
+  display: inline;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.card-desc-tabs {
+  margin-left: auto;
+}
+
+.card-desc-tabs button {
+  min-height: 26px;
+  padding: 3px 8px;
+  font-size: 11px;
+}
+
+.card-description-preview {
+  min-height: 152px;
+  max-height: 280px;
+  overflow: auto;
+  padding: 12px;
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-control);
+  background: var(--surface-editor);
+}
+
+.card-dialog-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 2px;
+}
+
+.card-dialog-actions .primary-button {
+  flex: 1;
+  min-height: 40px;
+}
+
+.card-dialog-actions .danger-button {
+  min-height: 40px;
 }
 
 .board-color-field {
@@ -2176,7 +2686,7 @@ summary:focus-visible {
 }
 
 .context-menu .danger {
-  color: var(--danger);
+  color: var(--danger-text);
 }
 
 .context-menu [role='separator'] {
@@ -2323,7 +2833,7 @@ summary:focus-visible {
   color: #7eb3ff;
 }
 .hljs-comment {
-  color: #737d8b;
+  color: #94a8bf;
   font-style: italic;
 }
 
@@ -2477,7 +2987,7 @@ summary:focus-visible {
 }
 
 .markdown-body .task-list-item-checkbox:focus-visible {
-  outline: 2px solid var(--primary-ring);
+  outline: 2px solid var(--primary);
   outline-offset: 2px;
 }
 
@@ -2523,10 +3033,11 @@ summary:focus-visible {
   padding: 3px 7px;
   border: 0;
   border-radius: 999px;
-  color: color-mix(in srgb, var(--tag-color) 88%, white);
-  background: color-mix(in srgb, var(--tag-color) 11%, transparent);
+  color: color-mix(in srgb, var(--tag-color) var(--tag-text-weight), var(--tag-text-mix));
+  background: color-mix(in srgb, var(--tag-color) 14%, transparent);
   cursor: pointer;
   font-size: 10px;
+  font-weight: 550;
 }
 
 .attachment-gallery {
@@ -2742,6 +3253,7 @@ summary:focus-visible {
   margin: 13px 0 0;
   color: var(--muted);
   font-size: 14px;
+  text-wrap: balance;
 }
 
 .dialog-layer {
@@ -2982,13 +3494,13 @@ summary:focus-visible {
 
 .dialog-status {
   margin: -2px 16px 16px;
-  color: var(--success);
+  color: var(--success-text);
   font-size: 11px;
   text-align: center;
 }
 
 .dialog-status.error {
-  color: var(--danger);
+  color: var(--danger-text);
 }
 
 .passkey-dialog {
@@ -3056,19 +3568,21 @@ summary:focus-visible {
   min-width: 0;
   min-height: 38px;
   padding: 8px 10px;
-  border: 0;
+  border: 1px solid transparent;
   border-radius: var(--radius-control);
-  outline: 0;
   color: var(--text);
   background: var(--surface-subtle);
   box-shadow: inset 0 1px 4px var(--glass-lowlight);
   font-size: 12px;
 }
 
-.passkey-add input:focus {
+.passkey-add input:focus-visible {
+  border-color: var(--primary);
   box-shadow:
     0 0 0 3px var(--primary-ring),
     inset 0 1px 4px var(--glass-lowlight);
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
 }
 
 .passkey-list {
@@ -3129,7 +3643,7 @@ summary:focus-visible {
 }
 
 .passkey-row .danger {
-  color: var(--danger);
+  color: var(--danger-text);
 }
 
 .passkey-row .icon-button:disabled {
@@ -3386,6 +3900,19 @@ summary:focus-visible {
     scroll-padding-inline: 11px 44px;
   }
 
+  .kanban-filter {
+    width: 100%;
+    height: 40px;
+  }
+
+  .kanban-scroll-controls {
+    margin-left: 0;
+  }
+
+  .kanban-toolbar-add {
+    margin-left: auto;
+  }
+
   .media-attachment {
     align-items: stretch;
     flex-wrap: wrap;
@@ -3485,7 +4012,7 @@ summary:focus-visible {
     padding: 7px 8px;
   }
 
-  .format-tools {
+  .format-tool-buttons {
     width: 100%;
     justify-content: flex-start;
     overflow-x: auto;
@@ -3493,8 +4020,7 @@ summary:focus-visible {
     overscroll-behavior-inline: contain;
   }
 
-  .format-tools > button,
-  .format-tools > .toolbar-upload {
+  .format-tool-buttons > button {
     scroll-snap-align: start;
   }
 
@@ -3548,7 +4074,7 @@ summary:focus-visible {
   .icon-button,
   .note-actions > button,
   .menu-wrap > button,
-  .format-tools > button,
+  .format-tool-buttons > button,
   .toolbar-upload,
   .attachment-menu-trigger {
     width: 44px;
@@ -3619,61 +4145,37 @@ summary:focus-visible {
 }
 
 /*
- * Compact lens treatment inspired by Aave's live-DOM glass: translucent depth,
- * a bright rim, a directional specular pass, and a restrained chromatic edge.
- * The browser's backdrop filter supplies the live background refraction while
- * the layered CSS remains safe to fall back from on browsers without it.
+ * Neutral frosted surfaces with a narrow specular rim. CSS backdrop blur is
+ * a visual approximation, not displacement/refraction of the underlying DOM.
  */
 .liquid-glass-surface {
   position: relative;
   isolation: isolate;
   overflow: hidden;
   border: 1px solid var(--glass-rim);
-  background:
-    radial-gradient(120% 170% at 4% -30%, var(--glass-specular) 0%, transparent 52%),
-    linear-gradient(145deg, var(--glass-tint-strong), var(--glass-tint) 58%, var(--glass-rim-soft));
+  background: var(--glass-control);
   box-shadow:
     inset 0 1px 0 var(--glass-specular),
     inset 0 -1px 0 var(--glass-lowlight),
-    0 10px 26px var(--glass-depth);
-  backdrop-filter: blur(18px) saturate(145%) contrast(1.04);
-  -webkit-backdrop-filter: blur(18px) saturate(145%) contrast(1.04);
+    0 2px 6px var(--glass-lowlight);
+  backdrop-filter: blur(12px) saturate(110%);
+  -webkit-backdrop-filter: blur(12px) saturate(110%);
 }
 
 .liquid-glass-surface::before {
   content: '';
   position: absolute;
-  z-index: 0;
+  z-index: -1;
   inset: 1px;
   border-radius: inherit;
-  background: linear-gradient(
-    112deg,
-    var(--glass-specular) 0%,
-    transparent 22%,
-    transparent 68%,
-    var(--glass-chroma) 100%
-  );
-  opacity: 0.64;
+  height: 3px;
+  background: linear-gradient(180deg, var(--glass-highlight-soft), transparent);
+  opacity: 0.4;
   pointer-events: none;
 }
 
 .liquid-glass-surface::after {
-  content: '';
-  position: absolute;
-  z-index: 0;
-  inset: 0;
-  border-radius: inherit;
-  background: linear-gradient(
-    102deg,
-    transparent 0 16%,
-    var(--glass-rim-soft) 22%,
-    transparent 29% 72%,
-    var(--glass-chroma) 78%,
-    transparent 84%
-  );
-  opacity: 0.26;
-  mix-blend-mode: screen;
-  pointer-events: none;
+  content: none;
 }
 
 .primary-nav button.active.liquid-glass-surface,
@@ -3684,15 +4186,13 @@ summary:focus-visible {
 .dialog-form .file-picker.liquid-glass-surface,
 .settings-nav button.active.liquid-glass-surface {
   border-color: var(--glass-rim);
-  background:
-    radial-gradient(120% 170% at 4% -30%, var(--glass-specular) 0%, transparent 52%),
-    linear-gradient(145deg, var(--glass-tint-strong), var(--glass-tint) 58%, var(--glass-rim-soft));
+  background: var(--glass-control);
   box-shadow:
     inset 0 1px 0 var(--glass-specular),
     inset 0 -1px 0 var(--glass-lowlight),
-    0 10px 26px var(--glass-depth);
-  backdrop-filter: blur(18px) saturate(145%) contrast(1.04);
-  -webkit-backdrop-filter: blur(18px) saturate(145%) contrast(1.04);
+    0 2px 6px var(--glass-lowlight);
+  backdrop-filter: blur(12px) saturate(110%);
+  -webkit-backdrop-filter: blur(12px) saturate(110%);
 }
 
 .liquid-glass-surface:hover {
@@ -3700,13 +4200,18 @@ summary:focus-visible {
 }
 
 .user-row.liquid-glass-surface:hover {
-  background:
-    radial-gradient(120% 170% at 4% -30%, var(--glass-specular) 0%, transparent 52%),
-    linear-gradient(145deg, var(--glass-tint-strong), var(--glass-tint) 58%, var(--glass-rim-soft));
+  background: var(--surface-hover);
   box-shadow:
     inset 0 1px 0 var(--glass-specular),
     inset 0 -1px 0 var(--glass-lowlight),
-    0 12px 28px var(--glass-depth);
+    0 2px 6px var(--glass-lowlight);
+}
+
+.login-panel.liquid-glass-surface {
+  background: var(--glass-panel);
+  box-shadow:
+    inset 0 1px 0 var(--glass-highlight),
+    var(--shadow-lg);
 }
 
 @media (prefers-reduced-transparency: reduce) {
@@ -3714,8 +4219,8 @@ summary:focus-visible {
     border-color: var(--border-soft);
     background: var(--surface-raised);
     box-shadow: var(--shadow-sm);
-    backdrop-filter: none;
     -webkit-backdrop-filter: none;
+    backdrop-filter: none;
   }
 
   .primary-nav button.active.liquid-glass-surface,
@@ -3729,8 +4234,8 @@ summary:focus-visible {
     border-color: var(--border-soft);
     background: var(--surface-raised);
     box-shadow: var(--shadow-sm);
-    backdrop-filter: none;
     -webkit-backdrop-filter: none;
+    backdrop-filter: none;
   }
 
   .liquid-glass-surface::before,
@@ -3738,18 +4243,18 @@ summary:focus-visible {
     display: none;
   }
 
-  .login-panel {
+  .login-panel.liquid-glass-surface {
     background: var(--surface);
-    backdrop-filter: none;
     -webkit-backdrop-filter: none;
+    backdrop-filter: none;
   }
 
   .toolbar-upload,
   .dialog-form .file-picker {
     border-color: var(--border-soft);
     background: var(--surface-raised);
-    backdrop-filter: none;
     -webkit-backdrop-filter: none;
+    backdrop-filter: none;
   }
 
   .primary-nav button.active,
@@ -3757,18 +4262,19 @@ summary:focus-visible {
   .board-nav button.active,
   .board-tabs > button.active {
     background: var(--surface-hover);
-    backdrop-filter: none;
     -webkit-backdrop-filter: none;
+    backdrop-filter: none;
   }
 }
 
 @media (prefers-contrast: more) {
-  .liquid-glass-surface {
+  .liquid-glass-surface,
+  .login-panel.liquid-glass-surface {
     border-color: currentColor;
     background: var(--surface);
     box-shadow: none;
-    backdrop-filter: none;
     -webkit-backdrop-filter: none;
+    backdrop-filter: none;
   }
 
   .primary-nav button.active.liquid-glass-surface,
@@ -3782,8 +4288,8 @@ summary:focus-visible {
     border-color: currentColor;
     background: var(--surface);
     box-shadow: none;
-    backdrop-filter: none;
     -webkit-backdrop-filter: none;
+    backdrop-filter: none;
   }
 
   .liquid-glass-surface::before,
@@ -3803,8 +4309,8 @@ summary:focus-visible {
     border-color: currentColor;
     background: var(--surface);
     box-shadow: none;
-    backdrop-filter: none;
     -webkit-backdrop-filter: none;
+    backdrop-filter: none;
   }
 }
 

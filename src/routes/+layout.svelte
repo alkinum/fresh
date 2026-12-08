@@ -3,6 +3,8 @@
   import '../styles/global.css';
   import '../styles/preferences.css';
   import '../styles/settings.css';
+  import '../styles/mobile.css';
+  import ConnectionStatus from '$lib/components/ConnectionStatus.svelte';
   import { untrack } from 'svelte';
   import { provideI18n } from '$lib/i18n.svelte';
 
@@ -33,4 +35,5 @@
   <meta name="description" content="A focused notebook for rich Markdown, media, documents, and encrypted backups." />
 </svelte:head>
 
+<ConnectionStatus />
 {@render children()}
