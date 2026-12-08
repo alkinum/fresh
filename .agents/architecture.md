@@ -18,13 +18,21 @@ Cloudflare bindings are `DB`, `ATTACHMENTS`, and `ASSETS`. The Worker uses smart
 
 ## Request flow
 
-1. `src/hooks.server.ts` creates Better Auth from the request's D1 binding and loads the current session.
-2. The hook stores the user and session in `event.locals`.
-3. Protected page loads redirect anonymous users to `/login`.
-4. Protected APIs reject missing authentication or required bindings.
-5. Route handlers validate inputs and call server domain functions.
-6. Domain functions always scope reads and writes to the authenticated user.
-7. DTOs return ISO date strings, rendered Markdown, tag summaries, attachment metadata, and authenticated attachment URLs.
+1. `src/hooks.server.ts` runs `checkRequestIsolation` (`src/lib/server/security.ts`) before authentication, rejecting cross-site / sibling-site mutations (`POST`/`PUT`/`PATCH`/`DELETE`), mismatched or `null` `Origin` headers, and cross-site API subresource or navigation reads with `403`, while permitting same-origin/direct requests, top-level page navigations, and GitHub OAuth callback/error top-level document navigations.
+2. `src/hooks.server.ts` creates Better Auth from the request's D1 binding and loads the current session.
+3. The hook stores the user and session in `event.locals`.
+4. Protected page loads redirect anonymous users to `/login`.
+5. Protected APIs reject missing authentication or required bindings.
+6. Route handlers validate inputs and call server domain functions.
+7. Domain functions always scope reads and writes to the authenticated user.
+8. DTOs return ISO date strings, rendered Markdown, tag summaries, attachment metadata, and authenticated attachment URLs.
+9. `applySecurityHeaders` attaches defense-in-depth HTTP headers to every Worker response (`Vary: Sec-Fetch-Dest, Sec-Fetch-Mode, Sec-Fetch-Site`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY` or `SAMEORIGIN` on attachments, `Referrer-Policy`, `Permissions-Policy`, `Cross-Origin-Opener-Policy: same-origin`, `Cross-Origin-Resource-Policy: same-origin`, HTTPS-only `Strict-Transport-Security`, and `Cache-Control: private, no-store` unless an endpoint sets private caching for immutable media) while preserving SvelteKit's per-request nonce CSP on HTML pages (appending `upgrade-insecure-requests` on HTTPS) and sandboxed CSPs on attachments and avatars. Static assets served by Cloudflare `ASSETS` receive matching security headers via root `_headers`.
+
+## Security posture
+
+- **Content Security Policy**: Configured in `svelte.config.js` with `mode: 'nonce'`. Dynamic HTML responses receive a per-request cryptographic nonce for `script-src 'self' 'nonce-...'`, forbid inline event handlers (`script-src-attr 'none'`), forbid injected `<style>` elements (`style-src-elem 'self'`, while keeping `style-src-attr 'unsafe-inline'` for Svelte CSS custom property bindings and KaTeX layout styles), lock down `connect-src`/`worker-src`/`manifest-src`/`form-action` to `'self'`, disallow `object-src`/`base-uri`/`frame-ancestors`, and allow `blob:`/`https:` where needed for previews, GitHub avatars, and Markdown images. JSON APIs and redirects default to `default-src 'none'; frame-ancestors 'none'`. Nonce-bearing HTML and private JSON responses send `Cache-Control: private, no-store` so nonces and private data are never cached.
+- **Cross-site & CSRF isolation**: In addition to Better Auth's origin checks (`trustedOrigins` derived from `BETTER_AUTH_URL`, `__Secure-` `HttpOnly; SameSite=Lax; Secure` session cookies over HTTPS) and SvelteKit's CSRF check, `checkRequestIsolation` enforces Fetch Metadata and `Origin` checks before session lookup.
+- **Untrusted content isolation**: Markdown disables raw HTML, restricts links/images to `http:`, `https:`, `mailto:`, and non-protocol-relative relative paths, adds `rel="noopener noreferrer"` to external links, and bounds KaTeX (`trust: false`, `maxExpand: 1000`, `maxSize: 20`). Attachments are served with an explicit preview allowlist (excluding HTML, scripts, and SVG), RFC 5987 + ASCII fallback `Content-Disposition`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `Cross-Origin-Resource-Policy: same-origin`, `X-Frame-Options: SAMEORIGIN`, and `Content-Security-Policy: sandbox; default-src 'none'; frame-ancestors 'self'` for same-origin sandboxed PDF iframes. Avatars enforce a PNG/JPEG/WebP response allowlist plus `Content-Security-Policy: sandbox; default-src 'none'; frame-ancestors 'none'`.
 
 ## Data model
 
@@ -69,9 +77,9 @@ The schema is in `src/db/schema.ts`. Seven migrations currently establish authen
 | `DELETE /api/attachments/:id` | Delete owned attachment bytes and metadata |
 | `GET /api/kanban/boards` | List the authenticated user's board summaries |
 | `POST /api/kanban/boards` | Create a board with starter columns |
-| `GET/PATCH/DELETE /api/kanban/boards/:id` | Read, edit, or delete one owned board |
+| `GET/PATCH/DELETE /api/kanban/boards/:id` | Read, edit, reorder, or delete one owned board |
 | `POST /api/kanban/boards/:id/columns` | Add a column to an owned board |
-| `PATCH/DELETE /api/kanban/columns/:id` | Rename or delete an owned column and its cards |
+| `PATCH/DELETE /api/kanban/columns/:id` | Rename, reorder, or delete an owned column and its cards |
 | `POST /api/kanban/columns/:id/cards` | Add a card to an owned column |
 | `PATCH/DELETE /api/kanban/cards/:id` | Edit, move, or delete an owned card |
 | `GET /api/backup` | Return the current user's backup manifest |
@@ -115,10 +123,11 @@ The task update compares its source content inside the atomic D1 batch. Concurre
 - Editing reuses the top composer; saving refreshes the filtered list and tag summaries. The composer stays mounted when switching to Kanban so in-memory edits and pending files survive that switch. Changing the edited note and signing out require a discard confirmation when dirty; page navigation has an unsaved-change guard. Drafts are not persisted across reloads.
 - The composer disables editing during save/upload and formatting during Preview. A failed preview replaces stale HTML with an inline retry state.
 - Kanban is a separate workspace view. The page loads board summaries, the active board is fetched on selection, and the tab rail and sidebar both switch boards without a full navigation.
-- New boards start with three columns. Cards can be dragged between columns; move actions in the card menu provide a non-drag path for keyboard and touch users.
-- Kanban boards are ordered by position and start with three columns named in the account's current interface language (`To do`, `In progress`, and `Done` in English). Saved column names remain user content and do not change when the language changes. Current limits are 30 boards per user, 12 columns per board, and 500 cards per board.
+- New boards start with three columns. Cards can be dragged onto any part of a column, and columns can be reordered by dragging their headers; move actions in board-tab, column, and card menus provide non-drag paths for keyboard and touch users.
+- Card actions also include duplicating a card in place, copying title/description as Markdown, deleting directly from the card edit dialog, previewing Markdown descriptions through `/api/markdown`, and displaying checklist completion badges parsed by `src/lib/kanban-tasks.ts`. Board tabs allow editing, reordering, or deleting any owned board without first activating it.
+- Kanban boards are ordered by position and start with three columns named in the account's current interface language (`To do`, `In progress`, and `Done` in English). Saved column names remain user content and do not change when the language changes. Current limits are 30 boards per user and 500 cards per board. Columns have no product count limit; owned inserts allocate append positions atomically and return only the created column. Schema version 2 backups accept the same unbounded column count and nonnegative positions; the existing 10 MiB manifest and 512 MiB archive byte budgets still apply.
 - Card titles allow 200 characters and descriptions allow 10,000. Shared API byte budgets account for Unicode and JSON escapes rather than assuming one byte per character.
-- Card moves are optimistic in the browser and are rolled back if the owned, same-board server update fails.
+- Board, column, and card moves are optimistic in the browser and are rolled back if the owned server update fails.
 - Notes, attachments, tags, boards, columns, and cards expose the same viewport-aware context-menu pattern. Native menus remain available for selected text, links, and embedded media.
 
 ## Account settings and localization
@@ -172,13 +181,21 @@ Staged attachment uploads use conditional R2 writes. An exact-size staged object
 
 The version 2 backup contract includes notes, tags, note relations, attachments, Kanban boards, columns, and cards. Version 1 archives remain valid imports.
 
+## Service worker and offline behavior
+
+`src/service-worker.ts` uses SvelteKit's production-only automatic registration at `/service-worker.js` with root scope. Each build precaches only the framework's build assets and shipped `public/` files into `fresh-static-{version}`. Activation removes older Fresh static caches without touching other cache namespaces. Updates use the normal waiting lifecycle: open pages keep their current worker until closed; there is no forced activation or automatic reload that could discard an editor draft.
+
+Same-origin document navigation is network-first without storing responses. A network failure produces a small, script-free, branded 503 offline page from `src/lib/offline-page.ts`, localized from the browser languages in English, Simplified Chinese, Korean, or Japanese, with a retry link and system light/dark appearance. Existing pages show an offline status message and retain their in-memory drafts. Private APIs (including direct attachment navigations), authentication, SvelteKit data requests, mutations, range requests, and third-party requests remain network-only. No private notes, account HTML, attachments, or authentication responses enter Cache Storage. Static assets use cache-first reads; evicted entries are repaired only from successful, nonredirected same-origin responses.
+
+The existing manifest now has an explicit `/app` application ID (matching its previous implicit identity), standalone display, `/app` start URL, root scope, and regular/maskable icons. HTTPS (or localhost) and browser support are required. This provides static-resource caching and an offline fallback, not offline notebook editing or synchronization. A cold offline launch cannot open private notes; drafts are still lost on reload. Use the production preview to verify the worker; Vite development does not register it.
+
 ## Deployment
 
 `svelte.config.js` maps public assets from `public/` and uses the Cloudflare adapter. `wrangler.jsonc` points the Worker entry to `.svelte-kit/cloudflare/_worker.js`, a D1 database named `fresh`, and an R2 bucket named `fresh-attachments`.
 
 Production setup requires OAuth credentials, a Better Auth secret, the canonical production `BETTER_AUTH_URL`, the correct GitHub callback, migrated D1 schema, and the R2 bucket. Secrets are configured outside Git.
 
-Production is served at `https://fresh.pwp.sh` (a custom domain on the `fresh` Worker; `https://fresh.pwp.workers.dev` remains attached). Its canonical `BETTER_AUTH_URL` is `https://fresh.pwp.sh`, and the production GitHub OAuth application must register `https://fresh.pwp.sh/api/auth/callback/github`. Production and local development use separate GitHub OAuth applications because OAuth apps allow only one callback URL: the production app is client ID `Ov23li0nhmFnACr8ntJ3`, while the local `.env`/`.dev.vars` app keeps the `http://localhost:5173` callback. The production Worker has the four authentication settings stored as secrets, including a separately generated production signing secret. Do not replace that secret with the local development value on later deployments. All six migrations and the `fresh-attachments` bucket were provisioned during the first release; subsequent releases should inspect pending migrations and retain existing resources and secrets.
+Production is served at `https://fresh.pwp.sh` (a custom domain on the `fresh` Worker; `https://fresh.pwp.workers.dev` remains attached). Its canonical `BETTER_AUTH_URL` is `https://fresh.pwp.sh`, and the production GitHub OAuth application must register `https://fresh.pwp.sh/api/auth/callback/github`. Production and local development use separate GitHub OAuth applications because OAuth apps allow only one callback URL: the production app is client ID `Ov23li0nhmFnACr8ntJ3`, while the local `.env`/`.dev.vars` app keeps the `http://localhost:5173` callback. The production Worker has the four authentication settings stored as secrets, including a separately generated production signing secret. Do not replace that secret with the local development value on later deployments. The first six migrations and the `fresh-attachments` bucket were provisioned during the first release; the seventh migration, `0006_empty_orphan.sql`, was applied before the September 20 mobile/Service Worker release. Subsequent releases should inspect pending migrations and retain existing resources and secrets.
 
 Passkeys are bound to the WebAuthn relying-party host derived from `BETTER_AUTH_URL`. Passkeys registered while the canonical origin was `fresh.pwp.workers.dev` do not authenticate on `fresh.pwp.sh`; affected users must sign in with GitHub and register a new passkey.
 

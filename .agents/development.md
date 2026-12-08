@@ -38,7 +38,7 @@ Current scoped overrides have specific compatibility purposes:
 - SvelteKit's `cookie` dependency uses the latest 1.x release, `1.1.1`. Cookie 2 removes `parse` and `serialize`, which SvelteKit still imports, so do not force version 2 until upstream migrates those calls. This replaces the previous global `0.7.2` override.
 - `esbuild` is kept at the current `0.28.2` across the toolchain, including Drizzle Kit's older loader dependencies.
 
-Better Auth 1.7.5 supports Vitest 5 directly, and Wrangler 4.133.0's Miniflare pins Sharp 0.35.4 upstream; their former overrides are removed. `@types/node` uses 26.6.1 (the registry's `ts6.0` tag); its `latest` tag currently points to the older 22.20.3 line, so `npm outdated` can report it even though the installed release is newer. Zod 4.6.5 counts string limits by Unicode code point, including supplementary characters in attachment filenames.
+Better Auth 1.7.30 supports Vitest 5 directly, and Wrangler 4.171.1's Miniflare 5 ships updated Sharp/Undici/ws dependencies without custom overrides. `@types/node` uses 26.6.11 alongside TypeScript `^6.0.3` (retained on 6.x because `svelte-check` requires TypeScript 5 or 6). SvelteKit 2.70.4 and `@sveltejs/adapter-cloudflare` 7.2.10 remain on the SvelteKit 2 line; migrating to SvelteKit 3 / adapter-cloudflare 9 is a separate breaking framework upgrade. KaTeX 0.19.1 routes missing font metrics through `strict: 'warn'`, matching Fresh's non-throwing Markdown pipeline. Zod 4.6.7 counts string limits by Unicode code point, including supplementary characters in attachment filenames.
 
 Markdown-it 15 provides its own public types. Import `StateCore` and `Token` from `markdown-it`; do not restore `@types/markdown-it` or internal `markdown-it/lib/` type imports.
 
@@ -92,12 +92,15 @@ Vite reads `.env`; Wrangler reads `.dev.vars`. Real values belong only in ignore
 - `src/routes/` owns pages and HTTP route handlers.
 - `src/lib/components/` owns reusable Svelte UI.
 - `src/lib/markdown.ts` owns the pure Markdown parser, title/tag derivation, rendering, and task mutation shared by server workflows and local browser demos.
-- `src/lib/server/` owns server-only domain logic and must not be imported into browser code.
+- `src/lib/server/` owns server-only domain logic (including `src/lib/server/security.ts` for Fetch Metadata/Origin isolation and response security headers) and must not be imported into browser code.
+- `_headers` (project root, copied by `@sveltejs/adapter-cloudflare`) sets security headers for Cloudflare Worker static assets and `/service-worker.js` cache/CSP rules. Do not place `_headers` inside `public/`.
 - `src/lib/backup.ts` owns browser-side backup encryption and decryption.
 - `src/db/schema.ts` is the database schema source of truth.
 - `src/lib/types.ts` owns DTOs shared across the server and UI.
 - `src/styles/global.css` is the current visual token and component-style source of truth.
 - `src/styles/preferences.css` supplies explicit light/dark overrides and theme accents; `src/styles/settings.css` owns the account settings layout. Keep explicit theme tokens synchronized with the automatic theme tokens.
+- `src/styles/mobile.css` owns responsive phone spacing and touch geometry, loaded after the shared styles. Keep the virtual feed's mobile row gap synchronized with the mobile CSS.
+- `src/service-worker.ts` owns production static caching. Never cache authenticated HTML, API/data responses, avatars, attachments, or mutation requests. Verify changes with the built preview in a real browser, including cache contents, offline navigation/retry, and update lifecycle; development mode does not register the worker.
 - `src/lib/preferences.ts`, `src/lib/messages.ts`, and `src/lib/i18n.svelte.ts` own validated account preferences, the translation catalog, and per-layout reactive localization. Never share mutable locale state between server requests.
 - `migrations/` contains committed D1 migrations and Drizzle metadata.
 - `public/` contains the exported Fresh logo, favicon, maskable icon set, and web manifest.
@@ -131,7 +134,7 @@ Keep route handlers thin. Parse requests, verify authentication and bindings, de
 - Saved-task mutations must compare the source content inside the D1 write and return `409` on a concurrent edit. A rejected task write must not rebuild tags from the stale content.
 - Hydrating a full 100-note page must stay within D1's 100 bound parameters; pass note ID sets through a JSON binding.
 - Keep Kanban board, column, and card reads and writes scoped by both the record ID and the authenticated `userId`.
-- Validate Kanban names and card descriptions at the API boundary. Board creation seeds `To do`, `In progress`, and `Done`; card moves are re-indexed by the server.
+- Validate Kanban names and card descriptions at the API boundary. Board creation seeds `To do`, `In progress`, and `Done`; board, column, and card moves and deletes are compacted atomically by the server.
 - Kanban card request byte budgets must accommodate Unicode and JSON escapes for the full title/description limits in `src/lib/kanban-limits.ts`.
 - Keep Kanban board, column, and card reads and writes scoped to the authenticated user; moving a card must also verify that the target column belongs to the same owned board.
 - When deleting a note, remove its R2 objects as well as its D1 data.
@@ -143,13 +146,14 @@ Keep route handlers thin. Parse requests, verify authentication and bindings, de
 ## Markdown invariants
 
 - Raw HTML remains disabled.
+- Links and images must pass `md.validateLink` (allowing only `http:`, `https:`, `mailto:`, and non-protocol-relative relative paths; blocking `javascript:`, `vbscript:`, `data:`, `file:`, and `//...`). External `http(s)` links include `rel="noopener noreferrer"`.
 - The first valid parsed H1 is the note title and is omitted from the rendered note body.
 - If no H1 exists, derive a title from the first text block; otherwise use `Untitled note`.
 - Keep title length at 120 characters and note content at 1,000,000 characters unless the entire contract is intentionally migrated.
 - Tags come from `#name` syntax. Ignore fenced code and blockquotes during tag extraction.
 - Rendered saved-note tasks are interactive. A checkbox update must modify the corresponding Markdown marker on the server, re-render the note, and preserve nested or ordered-list indexing.
 - Preview task inputs are disabled because preview is not saved-note state.
-- KaTeX runs with `trust: false` and non-throwing parse behavior.
+- KaTeX runs with `trust: false`, bounded `maxExpand`/`maxSize`, and non-throwing parse behavior.
 
 ## Attachment invariants
 

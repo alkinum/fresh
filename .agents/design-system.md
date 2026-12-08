@@ -23,7 +23,7 @@ The landing workflow demo must reuse the production `NoteComposer` and `NoteCard
 
 ## Source of truth
 
-Global design tokens and current component styles live in `src/styles/global.css`. `preferences.css` applies explicit appearance choices and semantic accents, and `settings.css` owns the settings dialog. Reuse semantic variables rather than adding hardcoded light-only colors. Keep explicit light/dark tokens synchronized with the automatic theme.
+Global design tokens and current component styles live in `src/styles/global.css`. `preferences.css` applies explicit appearance choices and semantic accents, and `settings.css` owns the settings dialog. `mobile.css`, imported last, owns phone geometry overrides while reusing the same semantic colors. Reuse semantic variables rather than adding hardcoded light-only colors. Keep explicit light/dark tokens synchronized with the automatic theme.
 
 Core geometry tokens:
 
@@ -63,7 +63,7 @@ Secondary colors are semantic, not decorative: green for success, coral/red for 
 - Interface stack: `Avenir Next`, Avenir, `Segoe UI`, sans-serif.
 - Editor and code stack: `SFMono-Regular`, Consolas, monospace.
 - Keep interface headings compact. The notebook does not use hero-scale type.
-- The notebook page heading is 24px (22px on phones), its notes section heading is 16px, note titles are 15px, body Markdown is 14px with 1.72 line height, and note dates are 11px. Sidebar navigation is 13px with 16px icons and 34px desktop rows; coarse-pointer controls retain 44px targets.
+- Desktop typography remains compact: a 24px notebook heading, 16px section heading, 15px note titles, 14px Markdown with 1.72 line height, and 11px dates. Phones use a 28px notebook heading (26px at 360px and below), 18px section heading, 17px note titles, 15px Markdown with 1.8 line height, and 12px dates. Sidebar navigation grows from 13px/34px desktop rows to 15px/50px mobile rows; mobile icon controls retain 44px targets regardless of pointer detection.
 - Editable text fields use at least 16px on phones to avoid automatic focus zoom. Secondary text must remain readable; light-theme muted and faint tokens are `#5d6e82` and `#687b8e`.
 - Font weight creates hierarchy; letter spacing remains zero.
 - Long names and titles must truncate or wrap intentionally without widening their containers.
@@ -76,12 +76,15 @@ An unframed notebook heading and New note action precede the composer. The compo
 
 Responsive rules:
 
-- At 780px and below, use a sticky mobile header and an off-canvas sidebar with scrim.
-- At 520px and below, stack editor mode controls below the formatting row.
+- At 780px and below, use a 68px sticky mobile header plus safe-area inset (with matching `scroll-padding-top` so keyboard focus is not obscured), 20px content gutters (16px at 360px and below), and an off-canvas sidebar up to 340px wide with scrim. Keep the New note command in the header and omit the duplicated heading action and eyebrow on phones. Keep mobile Kanban card headers, inline column-rename forms, and attachment rows sized for 44px touch targets without overflow.
+- On phones, editor modes use a full-width segmented row above horizontally scrollable formatting buttons. Keep the attachment picker outside the scrolling group and always visible. The editor uses 16px text, a 204px minimum writing area, and 16px interior gutters. Cards and composer use 22px corners, saved rows have 20px gaps, and section spacing is 24–32px.
+- At 600px and below, settings and editing dialogs use bottom-aligned sheets with 26px top corners, scrollable content, safe-area padding, and a sticky close header. Destructive confirmations remain centered. Settings fields are 50px tall; section navigation remains a horizontal rail.
 - Mobile notes use one column.
 - Kanban columns remain horizontally scrollable on narrow screens; do not collapse them into stacked cards that hide board context.
 - The app supports a 320px minimum document width.
 - Fixed-format controls need stable dimensions and must not overlap at `390x844`.
+
+The offline connection status uses a readable inline message without a modal or automatic reload. A cold offline launch shows the branded retry page, with four browser-language translations and system light/dark colors. Do not imply that private notes or unsaved drafts are stored offline.
 
 ## Components and controls
 
@@ -94,8 +97,11 @@ Responsive rules:
 - Use the styled file picker. Do not expose the browser's raw file input UI.
 - Use a menu for item actions, not a row of permanent destructive buttons.
 - Use a compact horizontal board tab rail for switching boards, with a matching board list in the Kanban sidebar section.
-- Kanban columns are genuine work surfaces and cards are draggable records. Always pair drag-and-drop with explicit move-left/move-right actions for touch and keyboard users.
-- New board, card, and column creation uses the existing dialog and inline-form patterns. Board colors are represented as swatches, not text labels.
+- Kanban columns are genuine work surfaces and cards are draggable records. The board has a compact board switcher with scroll edge fades, card filter with match counts and an inline no-match notice, gap-centered board-colored insertion lines during drag (omitted for no-op slots), draggable column headers, and explicit move-left/move-right/up/down actions for touch and keyboard users.
+- Columns stay on one horizontally scrolling row with 304px desktop tracks and narrower phone tracks. Never squeeze or wrap columns to fit. Keep Add column and left/right scroll controls visible above the rail; the focusable scroll region supports arrow keys and Home/End and shows subtle edge fades when horizontally overflowed. Newly opened column forms and saved columns scroll into view. Native trackpad and touch scrolling stay available, and reduced motion disables animated button scrolling.
+- Card dialogs support Markdown Write/Preview for descriptions, task progress badges (`done/total`) on cards and headers, `Cmd/Ctrl+Enter` saving, and nested-confirmed deletion inside the dialog. Card menus also expose Duplicate and Copy card actions, and double-clicking a column title opens inline rename.
+- Add card opens a focused, auto-growing inline textarea with a compact action row, optional Keep adding checkbox, Enter submission, Shift+Enter line breaks, and IME composition protection. Pending writes lock the form, failures retain the draft for retry, and successful batch additions clear and refocus the input. Empty columns place Add card directly under the header; their drop target expands while dragging.
+- New board, card, and column creation uses the existing dialog and inline-form patterns. Board colors are represented as swatches, not text labels. Keep unsaved board, column, card, and add-card drafts protected by the shared discard confirmation.
 - Overflow buttons and right-click surfaces must render the same command set. Current item menus cover notes, attachments, tags, boards, columns, and cards.
 - Context menus are viewport-clamped, use `--radius-small`, close on outside interaction or Escape, restore focus to the invoking control, and support Arrow Up/Down plus Home/End navigation. Moving focus between menu items must not scroll the page.
 - Portaled context menus opened from a dialog or mobile sidebar remain inside that modal's live focus scope; do not let the portal become inert or escape focus handling.
@@ -122,9 +128,11 @@ Liquid Glass is an accent for depth and state, not the background of every compo
 
 The recipe combines a translucent semantic fill, one bright border, an inset top highlight, a subtle lower lowlight, blur, saturation, and a soft shadow. Preserve readable foreground contrast. Do not stack multiple glass panels on top of each other.
 
-The shared `liquid-glass-surface` treatment follows the lens principles from [Aave's “Building Glass for the Web”](https://aave.com/design/building-glass-for-the-web): live background pixels remain visible through the surface, while a directional specular highlight, bright rim, and restrained chromatic edge communicate depth. Keep distortion and color fringe subtle and local to compact controls; do not apply noisy SVG turbulence to individual icons. This CSS treatment is progressive enhancement over a solid semantic fill, so it stays usable in browsers without backdrop filtering.
+The shared `liquid-glass-surface` treatment follows the lens principles from [Aave's “Building Glass for the Web”](https://aave.com/design/building-glass-for-the-web): live background pixels remain visible through the surface, while a narrow specular rim and restrained tint communicate depth. Keep color dispersion nearly neutral and local to compact controls; do not add broad rainbow gradients or noisy SVG turbulence to individual icons. This CSS treatment is progressive enhancement over a solid semantic fill, so it stays usable in browsers without backdrop filtering.
 
 Any glass component must have a solid fallback under `prefers-reduced-transparency: reduce`. High-contrast mode must remove decorative blur and use a visible border.
+
+When resetting backdrop filtering, place `-webkit-backdrop-filter: none` before the standard `backdrop-filter: none`. The production CSS minifier can otherwise retain only the prefixed reset, leaving Chromium's standard blur active. Verify computed styles in the built preview, including the mobile header and attachment picker.
 
 ## Brand and assets
 
@@ -179,12 +187,12 @@ All animation and transitions collapse under `prefers-reduced-motion: reduce`. D
 
 ## Accessibility
 
-- Maintain visible `:focus-visible` treatment for buttons, links, inputs, textareas, and summaries.
+- Maintain visible `:focus-visible` treatment (including `select` and focusable regions like `[tabindex]`, plus high-contrast `forced-colors` outlines) for buttons, links, inputs, textareas, selects, and summaries.
 - All icon-only actions require accessible names.
 - Use actual buttons, inputs, links, details, media controls, and headings for their semantics.
 - Disabled and loading states must be conveyed beyond color.
 - Preserve reduced motion, reduced transparency, and increased contrast media queries.
-- Ensure text and controls meet practical contrast in both themes.
+- Ensure text and controls meet practical contrast in both themes, including note tag pills, danger/status messages, code comments, and explicit `data-theme="light"` / `data-theme="dark"` overrides on the public landing page regardless of OS appearance.
 - Do not make hover the only way to discover an essential action.
 - Drag targets need a visible focus/active treatment, and card titles must remain actionable without dragging.
 
