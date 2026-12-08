@@ -35,7 +35,7 @@ describe('sized uploads in the Workers runtime', () => {
       { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext } }
     ).outputText;
     miniflare = new Miniflare({ workers: [{ config: {
-      name: 'sized-upload-test', type: 'worker', compatibilityDate: '2026-07-17',
+      name: 'sized-upload-test', compatibilityDate: '2026-07-17',
       manifest: { mainModule: 'index.js', modules: { 'index.js': { type: 'esm', contents: `${source}
         export default { async fetch(request, env) {
           const url = new URL(request.url);

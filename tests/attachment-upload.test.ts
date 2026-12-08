@@ -15,7 +15,6 @@ describe('attachment upload retries', () => {
     miniflare = new Miniflare({
       workers: [{ config: {
         name: 'attachment-upload-test',
-        type: 'worker',
         compatibilityDate: '2026-07-17',
         manifest: { mainModule: 'index.js', modules: {
           'index.js': { type: 'esm', contents: 'export default { fetch() { return new Response("ok") } }' }

@@ -32,7 +32,6 @@ describe('private account settings', () => {
         {
           config: {
             name: 'account-test',
-            type: 'worker',
             compatibilityDate: '2026-07-17',
             manifest: {
               mainModule: 'index.js',
