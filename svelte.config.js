@@ -13,6 +13,28 @@ const config = {
         configPath: 'wrangler.jsonc'
       }
     }),
+    csp: {
+      mode: 'nonce',
+      directives: {
+        'default-src': ['self'],
+        'script-src': ['self'],
+        'script-src-attr': ['none'],
+        'style-src': ['self', 'unsafe-inline'],
+        'style-src-elem': ['self'],
+        'style-src-attr': ['unsafe-inline'],
+        'img-src': ['self', 'blob:', 'data:', 'https:'],
+        'font-src': ['self', 'data:'],
+        'media-src': ['self', 'blob:'],
+        'connect-src': ['self'],
+        'worker-src': ['self'],
+        'manifest-src': ['self'],
+        'frame-src': ['self', 'blob:'],
+        'object-src': ['none'],
+        'base-uri': ['none'],
+        'form-action': ['self'],
+        'frame-ancestors': ['none']
+      }
+    },
     alias: {
       '@/*': './src/*'
     }

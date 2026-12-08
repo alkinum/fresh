@@ -4,9 +4,15 @@ import type { Handle } from '@sveltejs/kit';
 import { createAuth } from '$lib/server/auth';
 import { getDb } from '@/db';
 import { getPreferences } from '$lib/server/account';
+import { applySecurityHeaders, checkRequestIsolation } from '$lib/server/security';
 import { parsePreferences, preferenceCookie, resolveLocale } from '$lib/preferences';
 
 export const handle: Handle = async ({ event, resolve }) => {
+  if (!building) {
+    const rejected = checkRequestIsolation(event.request, event.url);
+    if (rejected) return rejected;
+  }
+
   event.locals.user = null;
   event.locals.session = null;
   let cookiePreferences: unknown;
@@ -29,7 +35,8 @@ export const handle: Handle = async ({ event, resolve }) => {
   };
 
   if (building || !event.platform?.env.DB) {
-    return resolvePage(event);
+    const response = await resolvePage(event);
+    return building ? response : applySecurityHeaders(response, event.url);
   }
 
   const auth = createAuth(event.platform.env.DB);
@@ -43,5 +50,6 @@ export const handle: Handle = async ({ event, resolve }) => {
     }
   }
 
-  return svelteKitHandler({ event, resolve: resolvePage, auth, building });
+  const response = await svelteKitHandler({ event, resolve: resolvePage, auth, building });
+  return applySecurityHeaders(response, event.url);
 };

@@ -31,6 +31,31 @@ function escapeHtml(value: string): string {
     .replaceAll('"', '&quot;');
 }
 
+const safeUrlScheme = /^(?:https?|mailto):/i;
+const anyUrlScheme = /^[a-z][a-z0-9+.-]*:/i;
+
+function isSafeMarkdownUrl(rawUrl: string): boolean {
+  const trimmed = rawUrl.trim();
+  if (!trimmed) return false;
+  for (let index = 0; index < trimmed.length; index += 1) {
+    const code = trimmed.charCodeAt(index);
+    if (code <= 0x1f || code === 0x7f) return false;
+  }
+  if (trimmed.startsWith('//')) return false;
+  if (
+    trimmed.startsWith('#')
+    || trimmed.startsWith('/')
+    || trimmed.startsWith('./')
+    || trimmed.startsWith('../')
+  ) {
+    return true;
+  }
+  if (anyUrlScheme.test(trimmed)) {
+    return safeUrlScheme.test(trimmed);
+  }
+  return true;
+}
+
 const md = new MarkdownIt({
   html: false,
   breaks: true,
@@ -52,9 +77,25 @@ const md = new MarkdownIt({
     katexOptions: {
       throwOnError: false,
       strict: 'warn',
-      trust: false
+      trust: false,
+      maxExpand: 1000,
+      maxSize: 20
     }
   });
+
+md.validateLink = isSafeMarkdownUrl;
+
+const defaultLinkOpen = md.renderer.rules.link_open ?? ((tokens, idx, options, _env, self) => (
+  self.renderToken(tokens, idx, options)
+));
+
+md.renderer.rules.link_open = (tokens, idx, options, env, self) => {
+  const href = tokens[idx].attrGet('href');
+  if (typeof href === 'string' && /^https?:/i.test(href)) {
+    tokens[idx].attrSet('rel', 'noopener noreferrer');
+  }
+  return defaultLinkOpen(tokens, idx, options, env, self);
+};
 
 const taskCheckboxPrefix = '<input class="task-list-item-checkbox"';
 

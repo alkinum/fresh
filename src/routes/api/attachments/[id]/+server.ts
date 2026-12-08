@@ -36,6 +36,26 @@ function unsatisfiableRange(object: R2Object, attachment: Parameters<typeof atta
   return new Response(null, { status: 416, headers });
 }
 
+function asciiFallbackFileName(fileName: string): string {
+  const cleaned = [...fileName]
+    .map((character) => {
+      const code = character.codePointAt(0) ?? 0;
+      if (code < 0x20 || code > 0x7e || character === '"' || character === '\\' || character === ';') {
+        return '_';
+      }
+      return character;
+    })
+    .join('')
+    .trim();
+  return cleaned || 'attachment';
+}
+
+function encodeRfc5987(value: string): string {
+  return encodeURIComponent(value).replace(/['()*]/g, (character) => (
+    `%${character.charCodeAt(0).toString(16).toUpperCase()}`
+  ));
+}
+
 function attachmentHeaders(
   attachment: Awaited<ReturnType<typeof findAttachment>> & {},
   request: Request
@@ -44,11 +64,17 @@ function attachmentHeaders(
   const mediaType = normalizeMediaType(attachment.mediaType);
   const forceDownload = new URL(request.url).searchParams.get('download') === '1';
   const inline = !forceDownload && canPreviewAttachment(mediaType);
+  const disposition = inline ? 'inline' : 'attachment';
 
   headers.set('content-type', inline ? mediaType : 'application/octet-stream');
-  headers.set('content-disposition', `${inline ? 'inline' : 'attachment'}; filename*=UTF-8''${encodeURIComponent(attachment.fileName)}`);
+  headers.set(
+    'content-disposition',
+    `${disposition}; filename="${asciiFallbackFileName(attachment.fileName)}"; filename*=UTF-8''${encodeRfc5987(attachment.fileName)}`
+  );
   headers.set('cache-control', 'private, max-age=3600');
   headers.set('content-security-policy', "sandbox; default-src 'none'; frame-ancestors 'self'");
+  headers.set('x-frame-options', 'SAMEORIGIN');
+  headers.set('referrer-policy', 'no-referrer');
   headers.set('cross-origin-resource-policy', 'same-origin');
   headers.set('x-content-type-options', 'nosniff');
   return headers;

@@ -19,6 +19,33 @@ describe('markdown pipeline', () => {
 
   it('does not render raw HTML', () => {
     expect(renderMarkdown('<script>alert(1)</script>')).not.toContain('<script>');
+    expect(renderMarkdown('<svg onload="alert(1)"></svg>')).not.toContain('<svg');
+  });
+
+  it('blocks unsafe link and image URL schemes while hardening external links', () => {
+    for (const payload of [
+      '[click](javascript:alert(1))',
+      '[click](vbscript:msgbox(1))',
+      '[click](data:text/html,<script>alert(1)</script>)',
+      '[click](file:///etc/passwd)',
+      '[click](//evil.example/phish)',
+      '![img](data:image/svg+xml,<svg onload=alert(1)>)',
+      '![img](javascript:alert(1))'
+    ]) {
+      const html = renderMarkdown(payload);
+      expect(html).not.toMatch(/href\s*=\s*"(?:javascript|vbscript|data|file):/i);
+      expect(html).not.toMatch(/href\s*=\s*"\/\//i);
+      expect(html).not.toMatch(/src\s*=\s*"(?:javascript|data):/i);
+    }
+
+    const external = renderMarkdown('[Docs](https://example.com/guide) and [Email](mailto:hi@example.com)');
+    expect(external).toContain('href="https://example.com/guide"');
+    expect(external).toContain('rel="noopener noreferrer"');
+    expect(external).toContain('href="mailto:hi@example.com"');
+
+    const math = renderMarkdown('$\\href{javascript:alert(1)}{click}$');
+    expect(math).not.toMatch(/<a[\s>]/i);
+    expect(math).not.toMatch(/\bhref\s*=/i);
   });
 
   it('ignores tags inside fenced code and blockquotes', () => {

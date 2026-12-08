@@ -7,9 +7,23 @@ import { sveltekitCookies } from 'better-auth/svelte-kit';
 import { getDb } from '@/db';
 import * as schema from '@/db/schema';
 
+function trustedOriginsFromEnv(): string[] | undefined {
+  if (!env.BETTER_AUTH_URL) return undefined;
+  try {
+    return [new URL(env.BETTER_AUTH_URL).origin];
+  } catch {
+    return undefined;
+  }
+}
+
+export const isGitHubAuthConfigured = () => Boolean(
+  env.GITHUB_CLIENT_ID && env.GITHUB_CLIENT_SECRET
+);
+
 export const createAuth = (d1: D1Database) => betterAuth({
   appName: 'Fresh',
   baseURL: env.BETTER_AUTH_URL,
+  trustedOrigins: trustedOriginsFromEnv(),
   secret: env.BETTER_AUTH_SECRET,
   database: drizzleAdapter(getDb(d1), {
     provider: 'sqlite',
@@ -24,18 +38,16 @@ export const createAuth = (d1: D1Database) => betterAuth({
       trustedProviders: ['github']
     }
   },
-  socialProviders: {
-    github: {
-      clientId: env.GITHUB_CLIENT_ID ?? '',
-      clientSecret: env.GITHUB_CLIENT_SECRET ?? ''
-    }
-  },
+  socialProviders: isGitHubAuthConfigured()
+    ? {
+        github: {
+          clientId: env.GITHUB_CLIENT_ID!,
+          clientSecret: env.GITHUB_CLIENT_SECRET!
+        }
+      }
+    : undefined,
   plugins: [
     passkey({ rpName: 'Fresh' }),
     sveltekitCookies(getRequestEvent)
   ]
 });
-
-export const isGitHubAuthConfigured = () => Boolean(
-  env.GITHUB_CLIENT_ID && env.GITHUB_CLIENT_SECRET
-);
